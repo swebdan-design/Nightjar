@@ -25,10 +25,12 @@ static float home_z(int k, float z) { return homes[k].z + fl((z - homes[k].z) / 
 void fleet_at_(int k, float z, float *X, float *Z) {               // where a vehicle is, near enough for the map
     if (k && k == g.craft) { *X = g.jet.state == J_FLY ? g.x : g.jet.x; *Z = g.jet.state == J_FLY ? g.z : g.jet.z; } else if (k == g.ride.kind) { *X = g.ride.x; *Z = g.ride.z; } else if (g.fleet[k].away) { *X = g.fleet[k].x; *Z = g.fleet[k].z; } else { *X = homes[k].x; *Z = home_z(k, z); } }
 static void stow(void) { Ride *r = &g.ride; Berth *b = &g.fleet[r->kind]; b->x = r->x; b->y = r->y; b->z = r->z; b->yaw = r->yaw; }
-static void wake(int k, float pz) {
-    Berth *b = &g.fleet[k]; stow(); g.ride = (Ride){.kind = k}; Ride *r = &g.ride; if (b->away) { r->x = b->x; r->y = b->y; r->z = b->z; r->yaw = b->yaw; return; }
+Ride other = {.kind = -1};
+static void spot_of(int k, float pz, Ride *r) {
+    Berth *b = &g.fleet[k]; *r = (Ride){.kind = k}; if (b->away) { r->x = b->x; r->y = b->y; r->z = b->z; r->yaw = b->yaw; return; }
     r->x = homes[k].x; r->z = home_z(k, pz); r->yaw = homes[k].yaw; if (homes[k].roof) { Cell *c = cell(homes[k].cx, fl(r->z / ST)); int h = 0; for (int i = 0; i < c->n; i++) if (c->b[i].h > h) { h = c->b[i].h; r->x = (c->b[i].x - (c->b[i].w >> 2)) / 32.0f; r->z = c->b[i].z / 32.0f - (c->b[i].type == 1 ? 2.5f : 0); } } r->y = land_y(r->x, r->z, homes[k].roof ? 900 : 0);
 }
+static void wake(int k, float pz) { stow(); spot_of(k, pz, &g.ride); }
 void fleet_use(int k) { if (k != g.ride.kind) wake(k, g.p.on ? g.p.z : g.z); g.fleet[k].away = true; }
 void fleet_free(int k) { if (g.ride.kind == k) wake(k ? 0 : 1, g.p.on ? g.p.z : g.z); }
 void way_street(float x, float z) { float A = clampf(fl(x / AVE + .5f), -6, 6) * AVE, S = fl(z / ST + .5f) * ST; if (fabsf(x - A) < fabsf(z - S) || fabsf(x) > 640) { g.wx = A + (z > g.ride.z ? 7 : -7); g.wz = z; } else { g.wx = x; g.wz = S; } }
@@ -103,6 +105,7 @@ void fleet_step(float dt) {
     float x = p->on ? p->x : g.x, y = p->on ? p->y : g.y, z = p->on ? p->z : g.z, bd = hypotf(r->x - x, r->z - z) - 12; int best = r->kind;
     for (int k = 0; k < N_VEH; k++) { float X, Z; fleet_at_(k, z, &X, &Z); float D = hypotf(X - x, Z - z); if (k && k == g.craft) continue; if (k != r->kind && D < bd) { bd = D; best = k; } if (D > 700 && k != V_DORHAWK && k != g.mine && g.fleet[k].away) { g.fleet[k].away = false; if (k == r->kind) { int o = k ? 0 : 1; wake(o, z); best = o; } } }      // left far behind: it goes home
     if (best != r->kind) wake(best, z);
+    { int two = -1; bd = 240; for (int k = 0; k < N_VEH; k++) { if (k == r->kind || (k && k == g.craft)) continue; float X, Z; fleet_at_(k, z, &X, &Z); float D = hypotf(X - x, Z - z); if (D < bd) { bd = D; two = k; } } if (two < 0) other.kind = -1; else if (two != other.kind || g.fleet[two].away) spot_of(two, z, &other); }        // the next nearest is only looked at
     if (p->on && !g.fleet[r->kind].found && hypotf(r->x - x, r->z - z) < 17 && fabsf(r->y - y) < 9) fleet_found(r->kind);
 }
 void fleet_found(int k) { static char t[36]; if (g.fleet[k].found) return; g.fleet[k].found = true; snprintf(t, sizeof t, "You found the %s!", kinds[k].name); g.p.say = t; g.p.sayt = 4; sfx(SFX_COO); save_now(); }

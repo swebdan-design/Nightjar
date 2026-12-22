@@ -1,7 +1,6 @@
 // The places to play: the Roost (dirt bike), the Underspan (skateboard), Coldwing (snowboard). One riding engine for all three.
 // Inside, the city sleeps: its block cache is lent to the place, and only the music, the pages and this file run. Positions here are local; x, z of the door are added for the camera and the music.
 #pragma GCC optimize("Os")
-#pragma GCC optimize("Os")
 #include "game.h"
 #include "roost_bin.h"
 #include "under_bin.h"
@@ -31,11 +30,12 @@ static float under_h(float x, float z) {
     float dx = x - 20, dz = z - 34, r2 = dx * dx + dz * dz; if (r2 < 240) { static const float P[6][2] = {{0, 1}, {.45f, 1}, {.66f, .87f}, {.82f, .62f}, {.93f, .3f}, {1, 0}}; float r = sqrtf(r2), a = atan2f(dz, dx), q = r / (13 * (1 + .16f * cosf(2 * a + .6f))); if (q >= 1) return 0; for (int i = 0; i < 5; i++) if (q < P[i + 1][0]) return -5 * (P[i][1] + (P[i + 1][1] - P[i][1]) * (q - P[i][0]) / (P[i + 1][0] - P[i][0])); }
     if (z > 58 && x > -34 && x < 2) { float q = (z - 58) / 6.5f; return q >= .997f ? 6 : 6.5f - 6.5f * sqrtf(1 - q * q); }
     if (x > -16 && x < -4 && z > 12 && z < 34) { float h = 2.2f * mn(1, mn(mn((x + 16) / 2, (-4 - x) / 2), mn((z - 12) / 6, (34 - z) / 6))); if (x > -11 && x < -9 && z > 19 && z < 27) h = 3.3f; return h; } return 0; }
-float place_h(float x, float z) { return g.place == 1 ? roost_h(x, z) : g.place == 2 ? under_h(x, z) : cold_h(x, z); }
+float place_h(float x, float z) { if (hang.on == 2) return x * x + sq(z - 22) < 100 ? .5f : 0; return g.place == 1 ? roost_h(x, z) : g.place == 2 ? under_h(x, z) : cold_h(x, z); }
 // what can be ground: ends of each rail
 static const float rails[][6] = {{0, 1.9f, 6.5f, 0, 1.9f, 27.5f}, {-11, 3.3f, 19, -11, 3.3f, 27}, {-9, 3.3f, 19, -9, 3.3f, 27}, {-34, 6.1f, 64.4f, 2, 6.1f, 64.4f}};
 static int rail_list(const float (**R)[6]) { if (g.place == 2) { *R = rails; return 4; } if (g.place == 3) return cold_rails(R); return 0; }
 static bool keep_in(float *x, float *z) {                           // the walls of the place. True when he touched one
+    if (hang.on == 2) { hang_walls(x, z); return false; }
     if (g.place == 1) { if (sq(*x / (RX + 15)) + sq(*z / (RZ + 15)) < .9f) return false; float a, o; on_track(*x, *z, &a, &o); if (*z < -80 && fabsf(*x) < 5) { if (*z >= -93.6f) return false; *z = -93.6f; return true; } if (o < 16.6f) return false; float c = cosf(a), s = sinf(a), nx = c / RX, nz = s / RZ, L = sqrtf(nx * nx + nz * nz); *x -= nx / L * (o - 16.6f); *z -= nz / L * (o - 16.6f); return true; }
     if (g.place == 2) { float X = clampf(*x, -44, 60), Z = clampf(*z, -32.6f, *x > -34 && *x < 2 ? 69 : 65); bool hit = X != *x || Z != *z; *x = X; *z = Z; return hit; } return cold_walls(x, z); }
 static bool at_exit(float x, float z) { return g.place && fabsf(x) < 5.5f && z < gate_z(g.place) + 5; }        // near enough to the doors to go out
@@ -117,6 +117,7 @@ static void walk(float dt, int ix, int iy) {
     bool mv = ix || iy; float top = pk.held & KEY_B ? 24 : 15, a = p->cam + atan2f(ix, iy), k = mn(1, dt * (ground ? 11 : 3)); p->vx += ((mv ? sinf(a) * top : 0) - p->vx) * k; p->vz += ((mv ? cosf(a) * top : 0) - p->vz) * k; if (mv) { p->yaw += wrapf(a - p->yaw) * mn(1, dt * 12); float d = wrapf(p->yaw - p->cam); if (fabsf(d) < 2.4f) p->cam += d * mn(1, dt * 1.3f); }
     if (ground && (pk.down & KEY_A)) { p->vy = 15; p->state = P_AIR; ground = false; } float X = p->x + p->vx * dt, Z = p->z + p->vz * dt; keep_in(&X, &Z); float h = place_h(X, Z); if (h > p->y + 1.3f) { X = p->x; Z = p->z; h = place_h(X, Z); } p->x = X; p->z = Z; if (ground) { if (p->y - h > 1.2f) { p->state = P_AIR; p->vy = 0; } else p->y = h; } else { p->vy -= 32 * dt; p->y += p->vy * dt; if (p->y <= h) { p->y = h; p->state = P_GROUND; p->land = p->vy < -20 ? .28f : 0; p->vy = 0; } }
     p->pose = p->state == P_AIR ? p->vy > -4 ? POSE_JUMP : POSE_FALL : p->land > .05f ? POSE_LAND : hypotf(p->vx, p->vz) > 2 ? POSE_RUN : POSE_IDLE; }
+void walk_in(float dt, uint32_t held, uint32_t dn) { pk.held = held; pk.down = dn; walk(dt, !!(held & KEY_RIGHT) - !!(held & KEY_LEFT), !!(held & KEY_UP) - !!(held & KEY_DOWN)); }
 static bool near_ride(void) { return !rd.on && sq(g.p.x - pk.ox - rd.x) + sq(g.p.z - pk.oz - rd.z) < 30 && fabsf(g.p.y - rd.y) < 4; }
 void place_enter(void); void place_leave(void); static bool door_out_near(void);
 void place_button(void) {
@@ -134,15 +135,15 @@ void shut_go(int k, int title, float pre, float hold, void (*mid)(void)) { if (s
 // true while everything should stand still behind the closed doors
 bool shut_step(float dt, uint32_t *held, uint32_t *dn) {
     Shut *q = &shut; Pilot *p = &g.p; bool want = q->k && (q->on || q->linger > 0); q->open = clampf(q->open + (want ? dt : -dt) * 2.4f, 0, 1); if (!q->on) { if (q->linger > 0 && (q->linger -= dt) <= 0 && q->k) sfx(SFX_DOOR); if (q->linger > .55f && q->k && !(*held & ~KEY_TOUCH)) *held |= g.place ? KEY_UP : KEY_DOWN; return false; }
-    q->t += dt; if (!q->done) { *held = *dn = 0; if (q->s >= 1) { q->done = true; q->t = 0; q->mid(); return false; } q->s = clampf((q->t - q->pre) * 3.2f, 0, 1);
+    q->t += dt; if (!q->done) { *held = *dn = 0; if (q->s >= 1 && q->low >= 4) { q->done = true; q->t = 0; q->mid(); return false; } q->s = clampf((q->t - q->pre) * 3.2f, 0, 1);
         if (q->k) { *held = KEY_UP; float to = g.place ? PI_F : q->k == 2 ? 0 : PI_F / 2, e = mn(1, dt * 7), X = g.place ? pk.ox : q->k == 2 ? doors[2].dx : p->x, Z = g.place || q->k == 2 ? p->z : door_z(q->k, p->z); p->cam += wrapf(to - p->cam) * e; p->x += (X - p->x) * e; p->z += (Z - p->z) * e; } return false; }
     if (q->t < q->hold) { *held = *dn = 0; return q->t > .07f; } q->s = 1 - clampf((q->t - q->hold) * 2.8f, 0, 1); if (q->k && !pk.roof && !(*held & ~KEY_TOUCH)) *held |= g.place ? KEY_UP : KEY_DOWN; if (q->s <= 0) { q->on = false; q->linger = pk.roof ? 0 : .8f; } return false; }
 static int to_; static float toz_; static void go_in(void) { pk.next = to_; pk.ox = doors[to_].x; pk.oz = toz_; g.place = to_; pk.ready = false; place_enter(); }
 static void drop_in(int k, float z) { to_ = k; toz_ = z; pk.roof = true; shut_go(0, k, 0, .55f, go_in); }
-int door_here(void) { Pilot *p = &g.p; if (!p->on || g.place || shut.on || p->state != P_GROUND || p->y > 5) return 0; for (int k = 1; k < 4; k++) if (fabsf(p->x - doors[k].dx + (k == 2 ? 0 : 1)) < 6.5f && fabsf(p->z - door_z(k, p->z) + (k == 2 ? 3 : 0)) < 6.5f && (k < 3 || cold_ready())) return k; return 0; }
-void door_enter(int k) { to_ = k; toz_ = door_z(k, g.p.z); pk.roof = false; shut_go(k, k, .5f, .6f, go_in); }
+int door_here(void) { Pilot *p = &g.p; if (!p->on || g.place || shut.on || p->state != P_GROUND || p->y > 5) return 0; for (int k = 1; k < 4; k++) if (fabsf(p->x - doors[k].dx + (k == 2 ? 0 : 6)) < (k == 2 ? 7.5f : 12) && fabsf(p->z - door_z(k, p->z) + (k == 2 ? 7 : 0)) < (k == 2 ? 11 : 7.5f) && (k < 3 || cold_ready())) return k; return 0; }
+void door_enter(int k) { to_ = k; toz_ = door_z(k, g.p.z); pk.roof = false; shut_go(k, k, .5f, .8f, go_in); }
 static bool door_out_near(void) { float x = rd.on ? rd.x : g.p.x - pk.ox, z = rd.on ? rd.z : g.p.z - pk.oz; return (rd.on ? rd.state == R_GROUND : g.p.state == P_GROUND) && at_exit(x, z); }
-bool door_out(void) { if (!door_out_near()) return false; if (rd.on) { rd.on = false; bank(); g.p.x = rd.x + pk.ox; g.p.z = rd.z + pk.oz; g.p.y = rd.y; g.p.state = P_GROUND; g.p.vx = g.p.vz = g.p.vy = 0; g.p.swings = 0; } pk.roof = false; shut_go(g.place, 5, .5f, .35f, place_leave); return true; }
+bool door_out(void) { if (!door_out_near()) return false; if (rd.on) { rd.on = false; bank(); g.p.x = rd.x + pk.ox; g.p.z = rd.z + pk.oz; g.p.y = rd.y; g.p.state = P_GROUND; g.p.vx = g.p.vz = g.p.vy = 0; g.p.swings = 0; } pk.roof = false; shut_go(g.place, 5, .5f, .6f, place_leave); return true; }
 void place_check(void) {                                            // called in the city: is he at a door, or on the arena roof?
     static int turn; static float off; if (g.p.aboard) off = 90; else if (off > 0) off--; if (off > 0 && !g.p.aboard && g.p.on && !g.place && (g.p.state == P_AIR || g.p.state == P_GLIDE) && g.p.y < g.luna.y + 4 && north_()) { off = 0; drop_in(3, door_z(3, g.p.z)); return; }
     if (++turn & 3 || !g.p.on || g.place || g.p.state == P_DRIVE) return; Pilot *p = &g.p; for (int k = 1; k < 4; k++) { if (!doors[k].name || (k == 3 && !cold_ready())) continue; float z = door_z(k, p->z), dz = p->z - z, dx = p->x - doors[k].dx; bool roof = doors[k].w && p->y > 8 && p->y < 60 && p->state != P_SWING && fabsf(p->x - doors[k].x) < doors[k].w - 3 && fabsf(dz) < doors[k].d - 2 && p->y < 27;

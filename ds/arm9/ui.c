@@ -54,10 +54,19 @@ static void hang_page(void) {
     static const char *const what[10][2] = {{"Yours. It comes", "wherever he calls."}, {"Quick and steady.", "R slides."}, {"Small and nimble.", "R spins it round."}, {"Pushes through.", "R throws him up."}, {"Hovers anywhere.", "R hangs a line."}, {"R opens its wings:", "over the traffic."}, {"R: nitro. Cars go", "over the top."}, {"Touch the map and", "it drives there."}, {"Fastest of all. R", "glides, no engine."}, {"R loops and rolls", "among the towers."}};
     panel(6, 6, 122, 128, DEEP, CREAM, MID); for (int i = 0; i <= N_VEH; i++) { int y = 9 + i * 12; bool on = i == hang.sel, has = hang_has(i); if (on) rect(10, y, 114, 12, CREAM); text(has ? i ? kinds[i - 1].name : "Nightjar" : "? ? ?", 18, y + 3, on ? BG : has ? CREAM : DIM, 0); }
     for (int i = place_word_at[3]; i < place_word_at[4]; i++) { const uint8_t *w = place_word[i]; line(138 + ((w[0] - 84) * 9 >> 4), 7 + (w[1] * 9 >> 4), 138 + ((w[2] - 84) * 9 >> 4), 7 + (w[3] * 9 >> 4), CREAM); }
-    int k = hang.sel - 1; bool has = hang_has(hang.sel); text(has ? k < 0 ? "Nightjar" : kinds[k].name : "Not found yet", 138, 40, HOT, 0); if (has) { text(what[hang.sel][0], 138, 54, CREAM, 0); text(what[hang.sel][1], 138, 65, CREAM, 0); float v = k < 0 ? 139 : kinds[k].top, m = k < 0 ? 1.6f : kinds[k].mass; text("Speed", 138, 86, DIM, 0); rect(176, 86, 74, 7, MID); rect(176, 86, (int)(v * 74 / 190), 7, CREAM); text("Weight", 138, 100, DIM, 0); rect(176, 100, 74, 7, MID); rect(176, 100, (int)(sqrtf(m / 9) * 74), 7, CREAM); }
+    int k = hang.sel - 1; if (hang.sel < 0) { text("Walk up to one", 138, 40, HOT, 0); text("and press Y to", 138, 54, CREAM, 0); text("take it out.", 138, 65, CREAM, 0); text("Touch a name and", 138, 86, DIM, 0); text("he walks to it.", 138, 97, DIM, 0); goto done; }
+    { bool has = hang_has(hang.sel); text(has ? k < 0 ? "Nightjar" : kinds[k].name : "Not found yet", 138, 40, HOT, 0); if (has) { text(what[hang.sel][0], 138, 54, CREAM, 0); text(what[hang.sel][1], 138, 65, CREAM, 0); float v = k < 0 ? 139 : kinds[k].top, m = k < 0 ? 1.6f : kinds[k].mass; text("Speed", 138, 86, DIM, 0); rect(176, 86, 74, 7, MID); rect(176, 86, (int)(v * 74 / 190), 7, CREAM); text("Weight", 138, 100, DIM, 0); rect(176, 100, 74, 7, MID); rect(176, 100, (int)(sqrtf(m / 9) * 74), 7, CREAM); }
     else { float X, Z; fleet_at_(k, s.luna.z, &X, &Z); text(X < -150 ? "Look on the west" : X > 250 ? "Look on the east" : "Look in the middle", 138, 54, CREAM, 0); text(kinds[k].f & (K_PLANE | K_AIR) ? "side, on a roof." : "side, in a street.", 138, 65, CREAM, 0); text("A ? marks it on", 138, 86, DIM, 0); text("the map up close.", 138, 97, DIM, 0); }
-    button(138, 116, 112, "B: Back out", false); bool busy = hint_busy(); panel(6, 138, 244, 24, busy ? BG : CREAM, CREAM, busy ? MID : CREAM); text(hint(), 128, 147, busy ? CREAM : BG, 1); ribbon();
+    }
+done:
+    button(138, 116, 112, "Up on deck", false); bool busy = hint_busy(); panel(6, 138, 244, 24, busy ? BG : CREAM, CREAM, busy ? MID : CREAM); text(hint(), 128, 147, busy ? CREAM : BG, 1); ribbon();
 }
+// while one place is changed for another, this fills the lower screen and the great doors fill the upper. Nothing of either place is drawn or touched until it has gone
+static void loading(void) {
+    static const char *const tips[] = {"Y calls the jet from anywhere", "Hold R in the air to swing", "Loose posts and carts go over", "Luna knows where every car is", "L turns the page: the music is yours", "Three doors: a wheel, a board, a peak"}; static int n; static bool was; if (!y0_ && shut.done != was) { was = shut.done; n += was; }
+    for (int x = 7; x < 256; x += 7) if (x < 122 || x > 134) for (int e = 0; e < 1; e++) rect(x, 0, 1, 192, DEEP); rect(126, 0, 1, 192, CREAM); rect(129, 0, 1, 192, CREAM); for (int i = 0; i < 6; i++) { static const uint8_t y[6] = {14, 15, 18, 173, 176, 177}; rect(0, y[i], 256, 1, CREAM); }
+    rect(0, 56, 256, 83, BG); rect(0, 56, 256, 1, CREAM); rect(0, 138, 256, 1, CREAM); static const uint8_t bat[7] = {0x01, 0x07, 0x7F, 0x3F, 0x1F, 0x0B, 0x01}; for (int v = 0; v < 14; v++) for (int u = -13; u < 14; u++) if (bat[v >> 1] >> (abs(u) >> 1) & 1) put(128 + u, 68 + v, CREAM);
+    float q = shut.done ? .45f + .55f * (shut.hold > 0 ? shut.t / shut.hold : 1) : shut.s * .45f; panel(68, 92, 120, 12, DEEP, CREAM, MID); rect(72, 96, (int)(clampf(q, 0, 1) * 112), 4, CREAM); text(tips[n % 6], 128, 118, HOT, 1); }
 #pragma GCC pop_options
 static void fly(void) {
     if (hang.on == 2) { hang_page(); return; }
@@ -159,15 +168,18 @@ ITCM_CODE __attribute__((target("arm"), noinline, optimize("O3"))) static void b
 #pragma GCC pop_options
 void ui_draw(void) {
     if (g.screen != last_screen) { last_screen = g.screen; band = 0; for (int i = 0; i < 25; i++) for (int y = 3; y < 8; y++) { int x = 1 + i / 5 * 6 + i % 5, t = y * 32 + x; MAP[t] = (t + 64) | (g.screen == SC_TUNE ? (i / 5 + 1) << 12 : 0); } }
+    static bool was; bool load = shut.on && shut.s > 0 && !(shut.done && shut.t >= shut.hold); if (load != was) { was = load; band = 0; }
     if (!band) { s = g; for (int i = 0; i < 6; i++) { on_[i] = !g.mute[i]; lev[i] = music_level(i); } }
     y0_ = band * 48; memset(buf, BG, SPARE_PAGE); s.touch = g.touch; s.bend = g.bend; s.swell = g.swell;
-    if (s.screen == SC_FLY) fly(); else if (s.screen == SC_MENU) menu(); else if (s.screen == SC_SCORE) score(); else if (s.screen == SC_SYNTH) synth(); else if (s.screen == SC_SEQ) melody(); else if (s.screen == SC_ALBUM) album(); else tune();
+    if (load) { loading(); shut.low++; }
+    else if (s.screen == SC_FLY) fly(); else if (s.screen == SC_MENU) menu(); else if (s.screen == SC_SCORE) score(); else if (s.screen == SC_SYNTH) synth(); else if (s.screen == SC_SEQ) melody(); else if (s.screen == SC_ALBUM) album(); else tune();
     blit(y0_); band = (band + 1) & 3;
 }
 #pragma GCC optimize("Os")
 void ui_touch(int x, int y, bool first) {
+    if (shut.on) return;
     if (g.screen < SC_TUNE && (first ? y > 164 : g.touch)) { g.touch = true; g.bend = clampf((x - 128) / 112.0f, -1, 1) * 2; g.swell = clampf(g.swell + .03f, 0, 1); }
-    else if (g.screen == SC_FLY && hang.on) { if (first && hang.on == 2) { if (y > 136 && y < 164) pilot_button(); else if (x < 130 && y > 8 && y < 129) hang_pick((y - 9) / 12); else if (x > 136 && y > 114 && y < 136) hang_step(0, KEY_B); } }
+    else if (g.screen == SC_FLY && hang.on) { if (first && hang.on == 2) { if (y > 136 && y < 164) pilot_button(); else if (x < 130 && y > 8 && y < 129) hang_walk((y - 9) / 12); else if (x > 136 && y > 114 && y < 136) hang_up(); } }
     else if (g.screen == SC_FLY && g.place) { if (first && y > 136 && y < 164) pilot_button(); else if (first && y > 116 && y < 136 && x > 136) pk.notes = !pk.notes; }
     else if (g.screen == SC_FLY) { if (y > 136 && y < 164 && x > 56 && x < 200) { if (first) pilot_button(); } else if (g.jet.state != J_FLY) { if (g.p.on && g.p.state == P_DRIVE && x > 204 && y < 142) g.throttle = clampf((122 - y) / 94.0f, 0, 1); else if (first && g.p.on && g.p.state == P_DRIVE && kinds[g.ride.kind].f & K_PING && x > 58 && x < 198 && y > 8 && y < 132) { g.has_way = true; way_street(g.p.x + (x - 128) / g.M, g.p.z - (y - 70) / g.M); } } else if (x < 54 && y < 150) { g.autop = false; float h = (134 - y) / 118.0f * 220; if (h < 26) go_street(true); else { g.street = false; g.has_alt = true; g.altT = h > 210 ? 210 : h; } } else if (x > 204 && y < 142) g.throttle = clampf((122 - y) / 94.0f, 0, 1); else if (first && x > 58 && x < 198 && y > 8 && y < 132) { g.has_way = true; g.autop = false; g.wx = g.x + (x - 128) / g.M; g.wz = g.z - (y - 70) / g.M; } }
     else if (g.screen == SC_SCORE) { if (first && y > 50 && y < 162) { int i = (x - 11) / 39; if (x >= 11 && i < 6) { g.mute[i] = !g.mute[i]; music_mute(i, g.mute[i]); } } else if (first && y < 48) music_reseed(); }

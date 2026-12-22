@@ -5,8 +5,9 @@
 static Cell cache[NCELL];
 static uint32_t stamp = 1;
 void city_reset(void) { stamp++; }
-uint8_t *city_lend(void) { return (uint8_t *)cache; }
-void city_back(void) { memset(cache, 0, sizeof cache); stamp++; }
+static bool lent;                                                   // while a place has the memory, no one may look a block up: it would write over the place
+uint8_t *city_lend(void) { lent = true; return (uint8_t *)cache; }
+void city_back(void) { lent = false; memset(cache, 0, sizeof cache); stamp++; }
 
 int zone(int cx, int cz) {
     int z = imod(cz, LOOP);
@@ -37,6 +38,7 @@ static void build(Bld *q, float x, float z, float w, float d, float h, int type)
     }
 }
 Cell *cell(int cx, int cz) {
+    static Cell none; if (lent) return &none;
     Cell *c = &cache[((uint32_t)cx * 31 + (uint32_t)cz) & (NCELL - 1)];
     if (c->stamp == stamp && c->cx == cx && c->cz == cz) return c;
     c->stamp = stamp; c->cx = cx; c->cz = cz; c->n = 0;

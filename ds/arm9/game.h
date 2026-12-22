@@ -84,6 +84,9 @@ extern Car cars[N_CAR]; extern Person folk[N_FOLK]; extern int n_folk;
 void traffic(float dt, float px, float pz);
 void crowd(float px, float pz);
 float car_x(const Car *c);
+typedef struct { bool on; int8_t kind, d; int i, j; float x, z, vx, vz, t; } Wreck;                // street furniture he has knocked over. kind: 0 a lamp post and its traffic light, 1 a food cart
+#define N_WRECK 16
+extern Wreck wreck[N_WRECK]; const Wreck *wrecked(int kind, int i, int j, int d); bool cart_at(int i, int j, int *d); int street_hit(float *x, float *z, float r, float vx, float vz);
 int car_at(float x, float z, float pad, float *top);
 bool light_red(int ave, int j);
 bool vent(int i, int j);
@@ -98,6 +101,7 @@ void unpack(const uint8_t *s, volatile uint16_t *d, int n);
 void mesh_load(Mesh *m, const uint8_t *src, int n, void *tmp, void *out);
 const Mesh *mesh_vehicle(int k);
 const Mesh *mesh_luna(void);
+const Mesh *hang_mesh(int k); void hang_load(uint8_t *mem);        // all of them at once, while Luna has the city's memory
 const Mesh *mesh_craft(int k);                                  // the plane he is flying in place of the jet
 // place.c
 void place_init(void);
@@ -107,12 +111,13 @@ void place_button(void);
 const char *place_hint(void);
 const char *place_tip(void);
 // inside Luna
-typedef struct { int on, sel, from; float t, len, a, b, h, open, hold, turn, lift; } Hang;          // on: 1 flying in, 2 inside. sel: 0 the jet, else kind + 1. from: what he came in, -1 on foot
-extern Hang hang; void luna_at(float a, float b, float h, float *x, float *y, float *z); bool hatch_near(void); bool hatch_foot(void); bool hang_has(int i); void hang_enter(void); void hang_button(void); void hang_pick(int i); void hang_step(float dt, uint32_t dn); void hang_tick(float dt); Cam hang_cam(void); const char *hang_hint(void); void drop_step(float dt, int ix, bool gas, bool brake);
+typedef struct { int on, sel, from, goal; float t, len, a, b, h, open, hold, x, y, z, cx, cy, cz, gt; Cam cam; } Hang;          // on: 1 flying in, 2 inside. sel: what he stands beside, 0 the jet, else kind + 1, -1 nothing. x, y, z: where he is, in the room. goal: a name he touched, and walks to
+extern const float hang_at[N_VEH + 1][4]; void hang_walls(float *x, float *z); void hang_walk(int i); bool hang_door(void); void hang_up(void); void hang_box(int i, float *w, float *nose, float *tail); void walk_in(float dt, uint32_t held, uint32_t dn);
+extern Hang hang; void luna_at(float a, float b, float h, float *x, float *y, float *z); bool hatch_near(void); bool hatch_foot(void); bool hang_has(int i); void hang_enter(void); void hang_button(void); void hang_step(float dt, uint32_t held, uint32_t dn); void hang_tick(float dt); Cam hang_cam(void); const char *hang_hint(void); void drop_step(float dt, int ix, bool gas, bool brake);
 bool luna_north(void);                                        // over the mountain side of the city
 float place_h(float x, float z);
 // the doors between one place and the next: a real pair that slides apart, then a great pair that closes over the picture while the next place is made ready
-typedef struct { bool on, done; int k, title; float t, pre, hold, s, open, linger; void (*mid)(void); } Shut;        // k: which venue's doors, 0 none. title: 1-3 the venues, 4 Luna, 5 the city, 0 none
+typedef struct { bool on, done; int k, title, low; const char *note; float t, pre, hold, s, open, linger; void (*mid)(void); } Shut;        // low: strips of the loading page drawn so far. k: which venue's doors, 0 none. title: 1-3 the venues, 4 Luna, 5 the city, 0 none
 extern Shut shut; void shut_go(int k, int title, float pre, float hold, void (*mid)(void)); bool shut_step(float dt, uint32_t *held, uint32_t *dn); void shut_draw(void); float gate_z(int k); int door_here(void); void door_enter(int k); bool door_out(void);
 void door_at(int k, float z, float *X, float *Z);
 void rider_reset(void);
@@ -165,7 +170,7 @@ bool tail_grab(Pilot *p);
 void luna_step(float dt);
 void luna_pad(Spot *s);
 float luna_top(float x, float z);
-bool send_down(void);
+bool send_down(void); extern Ride other;                         // the next nearest vehicle: only drawn
 // drive.c
 void car_move(float dt, int ix, bool gas, bool brake, bool slide);
 void car_out(void);
