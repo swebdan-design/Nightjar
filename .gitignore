@@ -1,3 +1,9 @@
-# Built from the private HUSH repo: kept out of this public one
+# Built from the private HUSH repo: kept out while this repo is public
 hush-wasm.js
 hush-port.txt
+hush/
+# build output
+ds/build/
+*.elf
+*.nds
+*.sav
