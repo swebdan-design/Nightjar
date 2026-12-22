@@ -13,6 +13,7 @@ void traffic(float dt, float px, float pz) {
     for (int i = 0; i < N_CAR; i++) { Car *c = &cars[i];
         if (c->on && (fabsf(c->z - pz) > 236 || c->ave < cx - 1 || c->ave > cx + 2)) c->on = false;
         if (!c->on) { Car n = {.on = true, .ave = rnd() < .75f ? cx + (int)(rnd() * 2) : cx - 1 + (int)(rnd() * 4), .dir = rnd() < .5f ? -1 : 1, .lane = rnd() < .5f}; if (n.ave < -6 || n.ave > 6) continue; float r = rnd(); n.type = r < .45f ? 0 : r < .75f ? 1 : r < .9f ? 2 : 3; if (n.type == 3) n.lane = 1; n.z = cold ? pz + (rnd() - .5f) * 440 : pz + (rnd() < .5f ? -1 : 1) * (222 + rnd() * 12); n.v = 12; bool ok = true; for (int k = 0; k < N_CAR; k++) if (cars[k].on && cars[k].ave == n.ave && cars[k].dir == n.dir && cars[k].lane == n.lane && fabsf(cars[k].z - n.z) < 24) ok = false; if (ok) *c = n; continue; }
+        if (c->hop > 0) { c->hop -= dt * .85f; if (c->hop <= 0) { c->hop = 0; c->wait = -3; sfx(SFX_CRASH); } c->v = 0; continue; }
         float len = car_shape[c->type].L / 32.0f, front = c->dir * c->z + len, gap = 90; int d = c->dir;               // measured along its own direction
         for (int k = 0; k < N_CAR; k++) { Car *o = &cars[k]; if (k == i || !o->on || o->ave != c->ave || o->dir != d || o->lane != c->lane) continue; float q = d * o->z - car_shape[o->type].L / 32.0f - front; if (d * o->z > d * c->z && q < gap) gap = q - 1.5f; }
         { int k = fl((front + 12.5f) / ST + .98f); float stop = k * ST - 12.5f - front; if (stop < 34 && stop > -1 && light_red(c->ave, d * k)) gap = mn(gap, stop); }

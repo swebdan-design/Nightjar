@@ -1,4 +1,5 @@
 // The album: fourteen songs, all ambient; three have a quiet slow beat, the others only the far timpani. A song is a seed for the composer, a full set of synth settings and a short written theme.
+#pragma GCC optimize("Os")
 #include "game.h"
 #include <string.h>
 #define T_ 0x80

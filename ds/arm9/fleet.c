@@ -1,6 +1,8 @@
 // The garage: which vehicles exist, where each one hides, finding them, the ones that come when he whistles, the Hawkmoth in the air, and Luna.
 // Only one vehicle is ever awake (g.ride, the nearest to him). The others are just a place in g.fleet.
+#pragma GCC optimize("Os")
 #include "game.h"
+#include <stdio.h>
 static float mn(float a, float b) { return a < b ? a : b; }
 static float mx(float a, float b) { return a > b ? a : b; }
 const Kind kinds[N_VEH] = {
@@ -9,20 +11,27 @@ const Kind kinds[N_VEH] = {
     {"Poorwill",    58, 46, 80, 3.3f,  .5f,  {-2, 0, 1.6f},       1.5f,  2,    3.2f, 3.9f, 1.4f, 1.2f, {{-2.2f, 1.2f, 1, 2.75f}, {-3.4f, 2.7f, 1.5f, 1.9f}, {0, 0, 0, 0}}, K_SPIN | K_COMES, 0},
     {"Potoo",       48, 14, 34, 1.3f,  9,    {-3.9f, 0, 3.8f},    1.9f,  2.3f, 6.1f, 5.8f, 1.6f, 3.4f, {{-4.4f, -.5f, 1.2f, 4.3f}, {-5.5f, .8f, 1.9f, 3.2f}, {.8f, 5, 1.7f, 2.4f}}, K_RAM | K_THROW, 0},
     {"Hawkmoth",    52, 30, 60, 2.4f,  .6f,  {-4, 0, 2.4f},       4.2f,  1.6f, 3.4f, 5.9f, 1, 1,       {{-1.8f, 1.2f, .9f, 2.9f}, {-5, 2.6f, .9f, 2.4f}, {0, 0, 0, 0}}, K_AIR | K_COMES, 1.85f},
+    {"Swift",      135, 40, 48, 1.55f, .6f,  {-5, -1, 3.4f},      1.95f, 2.6f, 5.3f, 6.7f, 1.8f, 3.6f, {{-3, .8f, .9f, 2.2f}, {-6, 4.6f, 2, 1.5f}, {0, 0, 0, 0}}, K_WING, 0},
+    {"Frogmouth",  108, 60, 54, 1.45f, 3,    {-3, .6f, 3.6f},     2.1f,  2.4f, 5.5f, 4.9f, 1.9f, 3,    {{-2.6f, .6f, 1.1f, 2.3f}, {-4.4f, 4.6f, 2.1f, 1.6f}, {0, 0, 0, 0}}, K_RAM | K_NITRO, 0},
+    {"Oilbird",     88, 24, 50, 1.4f,  2.6f, {-6.6f, -1, 5},      1.85f, 2,    7,    8.9f, 1.5f, 4.6f, {{-3.4f, 1.8f, 1.1f, 2.8f}, {-8, 6, 1.8f, 1.8f}, {0, 0, 0, 0}}, K_PING, 0},
+    {"Pennant",    190, 45, 60, 1.1f,  1,    {-4, 0, 4},          3,     1.6f, 7.5f, 7,    1, 1,       {{-5, 6, 1.4f, 2.6f}, {-3, 2, 6, 2.1f}, {0, 0, 0, 0}}, K_PLANE, 1.7f},
+    {"Bullbat",    120, 85, 60, 2.8f,  1,    {-3, 0, 3},          2.4f,  1.5f, 4.5f, 5.4f, 1, 1,       {{-4, 4, 1.2f, 2.9f}, {-2, 1.6f, 4.5f, 2.2f}, {0, 0, 0, 0}}, K_PLANE, 2.7f},
 };
 // homes: x, z, heading. A roof home is the middle of the tallest building on that block
-static const struct { float x, z, yaw; int8_t roof, cx, cz; } homes[N_VEH] = {{0, 640, 0, 0, 0, 0}, {-184, 690, 0, 0, 0, 0}, {-250, 250, PI_F / 2, 0, 0, 0}, {450, 875, 0, 1, 4, 17}};
+static const struct { float x, z, yaw; int8_t roof, cx, cz; } homes[N_VEH] = {{0, 640, 0, 0, 0, 0}, {-184, 690, 0, 0, 0, 0}, {-250, 250, PI_F / 2, 0, 0, 0}, {450, 875, 0, 1, 4, 17}, {589.6f, 2725, PI_F, 0, 0, 0}, {110.4f, 1175, 0, 0, 0, 0}, {310.4f, 2075, 0, 0, 0, 0}, {650, 1625, 0, 1, 6, 32}, {-650, 1975, 0, 1, -7, 39}};
 #define SPAN (LOOP * ST)
 
 static float home_z(int k, float z) { return homes[k].z + fl((z - homes[k].z) / SPAN + .5f) * SPAN; }
 void fleet_at_(int k, float z, float *X, float *Z) {               // where a vehicle is, near enough for the map
-    if (k == g.ride.kind) { *X = g.ride.x; *Z = g.ride.z; } else if (g.fleet[k].away) { *X = g.fleet[k].x; *Z = g.fleet[k].z; } else { *X = homes[k].x; *Z = home_z(k, z); } }
+    if (k && k == g.craft) { *X = g.jet.state == J_FLY ? g.x : g.jet.x; *Z = g.jet.state == J_FLY ? g.z : g.jet.z; } else if (k == g.ride.kind) { *X = g.ride.x; *Z = g.ride.z; } else if (g.fleet[k].away) { *X = g.fleet[k].x; *Z = g.fleet[k].z; } else { *X = homes[k].x; *Z = home_z(k, z); } }
 static void stow(void) { Ride *r = &g.ride; Berth *b = &g.fleet[r->kind]; b->x = r->x; b->y = r->y; b->z = r->z; b->yaw = r->yaw; }
 static void wake(int k, float pz) {
     Berth *b = &g.fleet[k]; stow(); g.ride = (Ride){.kind = k}; Ride *r = &g.ride; if (b->away) { r->x = b->x; r->y = b->y; r->z = b->z; r->yaw = b->yaw; return; }
     r->x = homes[k].x; r->z = home_z(k, pz); r->yaw = homes[k].yaw; if (homes[k].roof) { Cell *c = cell(homes[k].cx, fl(r->z / ST)); int h = 0; for (int i = 0; i < c->n; i++) if (c->b[i].h > h) { h = c->b[i].h; r->x = (c->b[i].x - (c->b[i].w >> 2)) / 32.0f; r->z = c->b[i].z / 32.0f - (c->b[i].type == 1 ? 2.5f : 0); } } r->y = land_y(r->x, r->z, homes[k].roof ? 900 : 0);
 }
 void fleet_use(int k) { if (k != g.ride.kind) wake(k, g.p.on ? g.p.z : g.z); g.fleet[k].away = true; }
+void fleet_free(int k) { if (g.ride.kind == k) wake(k ? 0 : 1, g.p.on ? g.p.z : g.z); }
+void way_street(float x, float z) { float A = clampf(fl(x / AVE + .5f), -6, 6) * AVE, S = fl(z / ST + .5f) * ST; if (fabsf(x - A) < fabsf(z - S) || fabsf(x) > 640) { g.wx = A + (z > g.ride.z ? 7 : -7); g.wz = z; } else { g.wx = x; g.wz = S; } }
 void fleet_init(void) { g.fleet[V_DORHAWK].found = g.fleet[V_DORHAWK].away = true; g.luna.a = -1.1f; luna_step(0); }
 
 // ---------------------------------------------------------------- coming when he whistles
@@ -37,9 +46,14 @@ static void come(float dt) {
         float f = land_y(r->x, r->z, r->y); if (r->y < f) { r->y = f; r->vy = 0; } if (D < 11 && !fall && fabsf(ty - r->y) < .4f) { r->come = 0; r->pitch = 0; r->vx = r->vz = r->vy = 0; if (p->y - f < 3 && f > 0) r->y = f; } return; }
     // a car: straight at him if nothing is between them, else along the streets, an avenue and a cross street at a time
     float tx = p->x, tz = p->z; bool see = D < 70 && !in_way(r->x, r->z, tx, tz); if (see && D < 8.5f) { r->come = 0; r->vx = r->vz = r->f = 0; r->honk = .3f; sfx(SFX_HORN + 1); return; }
-    if (!see) { float A = fl(p->x / AVE + .5f) * AVE, S = fl(p->z / ST + .5f) * ST, s0 = fl(r->z / ST + .5f) * ST; if (fabsf(r->x - A) < 9) { tx = A + 4; tz = fabsf(p->x - A) < 22 ? p->z : S; if (fabsf(tz - r->z) < 5) tx = p->x; } else if (fabsf(r->z - s0) < 5) { tx = A; tz = s0; } else { tx = fabsf(imod((int)r->x, AVE) - 50) > 29 ? r->x : A; tz = s0; } }
-    float d = wrapf(atan2f(tx - r->x, tz - r->z) - r->yaw), was = r->x, waz = r->z; bool slow = fabsf(d) > .9f || (see && D < 24); if (fabsf(d) > 2 && r->spin == 0) r->spin = d > 0 ? PI_F : -PI_F;
-    car_move(dt, d > .07f ? 1 : d < -.07f ? -1 : 0, !slow || r->f < 13, slow && r->f > 16, false); if (hypotf(r->x - was, r->z - waz) < 2 * dt) { if ((r->lost += dt) > 2) { r->lost = 0; float x = r->x, z = r->z; car_park(p->x, p->z); if (r->x == x && r->z == z) r->come = 0; } } else r->lost = 0;
+    int ix; bool gas, brake; float was = r->x, waz = r->z; steer_to(tx, tz, see, &ix, &gas, &brake);
+    car_move(dt, ix, gas, brake, false); if (hypotf(r->x - was, r->z - waz) < 2 * dt) { if ((r->lost += dt) > 2) { r->lost = 0; float x = r->x, z = r->z; car_park(p->x, p->z); if (r->x == x && r->z == z) r->come = 0; } } else r->lost = 0;
+}
+// the way a driver goes: straight there if he can see it, else along the avenue and the cross street
+void steer_to(float tx, float tz, bool see, int *ix, bool *gas, bool *brake) {
+    Ride *r = &g.ride; float px = tx, pz = tz; if (!see) { float A = fl(px / AVE + .5f) * AVE, S = fl(pz / ST + .5f) * ST, s0 = fl(r->z / ST + .5f) * ST; if (fabsf(r->x - A) < 9) { tx = A + 4; tz = fabsf(px - A) < 22 ? pz : S; if (fabsf(tz - r->z) < 5) tx = px; } else if (fabsf(r->z - s0) < 5) { tx = A; tz = s0; } else { tx = fabsf(imod((int)r->x, AVE) - 50) > 29 ? r->x : A; tz = s0; } }
+    float d = wrapf(atan2f(tx - r->x, tz - r->z) - r->yaw); bool slow = fabsf(d) > (r->come ? .9f : .45f) || (!r->come && hypotf(tx - r->x, tz - r->z) < 6 + r->f * .75f) || (see && hypotf(px - r->x, pz - r->z) < 24); if (fabsf(d) > 2 && r->spin == 0 && r->come) r->spin = d > 0 ? PI_F : -PI_F;
+    *ix = d > .07f ? 1 : d < -.07f ? -1 : 0; *gas = !slow || r->f < 13; *brake = slow && r->f > 16;
 }
 bool whistle(void) {                                                // Select on foot: the last of the clever ones, if it is close enough to hear
     int b = -1; float bd = 230; for (int k = 0; k < N_VEH; k++) if ((kinds[k].f & K_COMES) && g.fleet[k].found) { float X, Z; fleet_at_(k, g.p.z, &X, &Z); float D = hypotf(X - g.p.x, Z - g.p.z) + (k == g.last ? -60 : 0); if (D < bd) { bd = D; b = k; } }
@@ -78,7 +92,7 @@ void luna_pad(Spot *s) { const Luna *l = &g.luna; s->x = l->x + l->s * 14; s->z 
 float luna_top(float x, float z) {                                  // the back of the hull at a point, or -1 beside it. The rings are those of the model, 7.6 to one
     const Luna *l = &g.luna; float dx = x - l->x, dz = z - l->z; if (fabsf(dx) > 76 || fabsf(dz) > 76) return -1; float a = fabsf(dx * l->c - dz * l->s), b = dx * l->s + dz * l->c; static const float R[7][3] = {{-61, 5.3f, 5.6f}, {-38, 12.9f, 12.5f}, {-12.2f, 18.2f, 17.5f}, {19.8f, 19, 18.2f}, {45.6f, 15.6f, 14.8f}, {60.8f, 9.1f, 8.7f}, {68.4f, 2.3f, 2.3f}};
     for (int i = 0; i < 6; i++) if (b >= R[i][0] && b < R[i + 1][0]) { float t = (b - R[i][0]) / (R[i + 1][0] - R[i][0]), w = (R[i][1] + (R[i + 1][1] - R[i][1]) * t) * 1.05f, h = (R[i][2] + (R[i + 1][2] - R[i][2]) * t) * 1.05f; if (a > w * .8f) return -1; return l->y + (a < w * .588f ? h * (1 - .191f * a / (w * .588f)) : h * (.809f - .5f * (a - w * .588f) / (w * .363f))); } return -1; }
-bool send_down(void) { int k = g.mine; do k = (k + 1) % N_VEH; while (!g.fleet[k].found); g.mine = k; g.order = true; g.p.say = k == V_DORHAWK ? "Send down: Dorhawk" : k == V_POORWILL ? "Send down: Poorwill" : k == V_POTOO ? "Send down: Potoo" : "Send down: Hawkmoth"; g.p.sayt = 4; sfx(SFX_COO); return true; }
+bool send_down(void) { int k = g.mine; do k = (k + 1) % N_VEH; while (!g.fleet[k].found || kinds[k].f & K_PLANE); g.mine = k; g.order = true; static char t[32]; snprintf(t, sizeof t, "Send down: %s", kinds[k].name); g.p.say = t; g.p.sayt = 4; sfx(SFX_COO); return true; }
 
 // every frame: Luna drifts, the nearest vehicle wakes, he finds things
 void fleet_step(float dt) {
@@ -87,8 +101,8 @@ void fleet_step(float dt) {
     if (g.order && p->on && p->state == P_GROUND && !p->aboard) { g.order = false; fleet_use(g.mine); if (kinds[g.mine].f & K_AIR) { g.ride.x = p->x + 60; g.ride.z = p->z - 40; g.ride.y = p->y + 70; g.ride.come = 1; g.ride.ct = 0; } else car_park(p->x, p->z); return; }
     static int turn; if (++turn & 7) return;                        // a few times a second is plenty to look round
     float x = p->on ? p->x : g.x, y = p->on ? p->y : g.y, z = p->on ? p->z : g.z, bd = hypotf(r->x - x, r->z - z) - 12; int best = r->kind;
-    for (int k = 0; k < N_VEH; k++) { float X, Z; fleet_at_(k, z, &X, &Z); float D = hypotf(X - x, Z - z); if (k != r->kind && D < bd) { bd = D; best = k; } if (D > 700 && k != V_DORHAWK && k != g.mine && g.fleet[k].away) { g.fleet[k].away = false; if (k == r->kind) { int o = k ? 0 : 1; wake(o, z); best = o; } } }      // left far behind: it goes home
+    for (int k = 0; k < N_VEH; k++) { float X, Z; fleet_at_(k, z, &X, &Z); float D = hypotf(X - x, Z - z); if (k && k == g.craft) continue; if (k != r->kind && D < bd) { bd = D; best = k; } if (D > 700 && k != V_DORHAWK && k != g.mine && g.fleet[k].away) { g.fleet[k].away = false; if (k == r->kind) { int o = k ? 0 : 1; wake(o, z); best = o; } } }      // left far behind: it goes home
     if (best != r->kind) wake(best, z);
     if (p->on && !g.fleet[r->kind].found && hypotf(r->x - x, r->z - z) < 17 && fabsf(r->y - y) < 9) fleet_found(r->kind);
 }
-void fleet_found(int k) { static const char *const what[] = {"", "You found the Poorwill!", "You found the Potoo!", "You found the Hawkmoth!"}; if (g.fleet[k].found) return; g.fleet[k].found = true; g.p.say = what[k]; g.p.sayt = 4; sfx(SFX_COO); save_now(); }
+void fleet_found(int k) { static char t[36]; if (g.fleet[k].found) return; g.fleet[k].found = true; snprintf(t, sizeof t, "You found the %s!", kinds[k].name); g.p.say = t; g.p.sayt = 4; sfx(SFX_COO); save_now(); }

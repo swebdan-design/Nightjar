@@ -56,6 +56,13 @@ One of each is hidden in the city. A `?` shows on the map when he is near one he
 | Poorwill | Tight gaps and pavements | R spins it right round and it keeps its speed. Select, on foot, whistles it to him |
 | Potoo | Pushing through traffic | Stopped, R throws him up to roof height |
 | Hawkmoth | Any roof or ledge | A up, B down. Hold R to hang on a line under it, let go to launch. Select whistles it over, and Y in mid-air has it catch him |
+| Swift | Straight-line speed; needs a long way to stop | Hold R for wings: near top speed it lifts off the road and passes over the traffic. Hit something hard and he is thrown clear, high enough to glide |
+| Frogmouth | Going through things | R fires a nitro burst, and cars ride up the nose and over the back. Two bursts, then it runs hot and slides until it cools |
+| Oilbird | Finding things | Touch a street on the map and it drives there. R sends out a click that shows every vehicle for a few seconds. The horn parts the traffic |
+| Pennant | Crossing the city; the fastest thing here | Hold R to cut the engine and glide: a dive buys speed, a climb spends it. Lands on the wider roofs |
+| Bullbat | Flying in the streets | R loops, R with left or right rolls. Pull out of a long steep dive close to the ground and the boom lights every window |
+
+The Pennant and the Bullbat stand on roofs by the two rivers, and are flown in place of the jet. Get out, walk away and press Y, and the jet comes instead; the plane waits where he left it. Luna cannot send those two down.
 
 Luna is the airship. She drifts round the city and is always on the map. Fly close above the roofs and Y lands on her back, or glide down onto it. On deck, Select picks which vehicle is sent down to him where he next lands; that one then waits near him in place of the Dorhawk. In the air close by, R can catch one of her tails.
 

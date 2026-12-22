@@ -17,7 +17,7 @@ int main(void) {
         scene(&c, g.t); uint32_t e = ticks(); music_pump(); if (frames == last) { while (GFX_STATUS & BIT(27)) if (GFX_VERTEX_RAM_USAGE) break; dbg[19] = GFX_VERTEX_RAM_USAGE; dbg[20] = GFX_POLYGON_RAM_USAGE; }
         uint32_t h = ticks(); ui_draw(); music_pump(); uint32_t i = ticks();
         while (frames == last) swiWaitForVBlank();                 // the capture needs one full refresh
-        uint32_t f = ticks(); ink_pass(); if (g.place == 3 && pk.ready && pk.wait <= 0) { cold_photo(); top_snow(g.t); } else top_rain(g.o.rain, g.t); if (!g.live) top_plate(); else if (g.place && pk.wait > 0) place_card(); else if (g.p.on && *tip()) top_text(10, 178, tip(), true);
+        uint32_t f = ticks(); ink_pass(); if (g.place == 3 && pk.ready && pk.wait <= 0) { cold_photo(); top_snow(g.t); } else top_rain(g.o.rain, g.t); if (!g.live) top_plate(); else if (g.place && pk.wait > 0) place_card(); else if (*tip()) top_text(10, 178, tip(), true);
         music_pump(); uint32_t k = ticks();
         { static int easy; if (d > 2) { detail -= 450; if (detail < 2600) detail = 2600; easy = 0; } else if (++easy > 45 && detail < 5500) { detail += 100; easy = 30; } }      // slow machine: draw less, then feel the way back
 #ifdef PROBE
