@@ -21,7 +21,7 @@ This bakes the art from `../concept/`, synthesises the instrument samples, and w
 | B | Brake | Sprint |
 | R | Next page | Hold: throw a line and swing. Let go on the way up to launch |
 | L | Previous page | Next page |
-| Y | Land and get out | Call the jet, or get in |
+| Y | Land and get out | Beside the car: drive it. Beside the jet: get in. Anywhere else: call the jet |
 | Select | Drop to the street, or climb | |
 | X | Change ink colours | Change ink colours |
 | Start | Menu | Menu |
@@ -29,6 +29,22 @@ This bakes the art from `../concept/`, synthesises the instrument samples, and w
 The white corners ahead of the jet show where Y will land. Above the streets it prefers a flat roof.
 
 The pages (flight, synth, melody, album, mixer, city) sit on the touch screen while the flight goes on above, so the D-pad and buttons always fly and the stylus always tweaks.
+
+## Driving
+
+The Dorhawk, his car, waits at a kerb and shows on the map as a small coupe, held at the edge when it is off the map. If he lands far from it, it is parked again a short walk away.
+
+| | At the wheel |
+|---|---|
+| Left, right | Steer |
+| A or up | Go |
+| B or down | Brake, then reverse |
+| R | Slide |
+| Y | Stop and get out |
+| Select | Horn: traffic ahead gets moving |
+| L | Next page |
+
+The speed lever on the touch screen sets the top speed. With the stick centred the car straightens itself along the street. Walls, the embankment, traffic and the parked jet are solid; people jump clear. On foot, he can stand on the roof.
 
 ## Swinging
 
@@ -54,6 +70,7 @@ People part around the pilot, talk, wave when he glides over and hold umbrellas 
 - `arm9/render.c` draws the city in greys with the 3D hardware, captures it, and turns it into two-colour ink in software. 30 frames a second.
 - `arm9/city.c` generates the same street plan as the concept, from the same hash, with more flat-roofed towers to land on.
 - `arm9/play.c` holds flight, landing and the pilot. `arm9/ui.c` draws the touch screen.
+- `arm9/drive.c` is the car: grip, collisions and parking. Its model is `../concept/car.js`, 218 flat faces.
 - `arm9/street.c` runs traffic and crowds; `arm9/album.c` holds the songs and saving.
 - The music runs from its own timer interrupt, so a slow picture cannot interrupt it. When pictures run late, distant detail is reduced until they catch up.
 - `arm7/main.c` copies channel settings to the sound chip.

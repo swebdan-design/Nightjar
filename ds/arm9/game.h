@@ -17,18 +17,21 @@ typedef struct { float height, density, fog, rain; } Opts;
 typedef struct { float x, y, z, yaw, pitch, roll; } Cam;
 typedef struct { float x, y, z, yaw; bool pad; } Spot;
 enum { J_FLY, J_COMING, J_PARKED };
-enum { P_GROUND, P_AIR, P_GLIDE, P_SWING };
+enum { P_GROUND, P_AIR, P_GLIDE, P_SWING, P_DRIVE };
 enum { POSE_IDLE, POSE_RUN, POSE_JUMP = 9, POSE_FALL, POSE_LAND, POSE_CALL, POSE_RIG, POSE_GLIDE };
 typedef struct { int state; float x, y, z, yaw, roll, pitch, boost; bool gear; float t, a, b, c, top; float fx, fy, fz; Spot to; } Jet;
 typedef struct { bool on; int state, pose; float x, y, z, vx, vy, vz, yaw, cam, ph, bank, coy, land, call, wet, cd, up, tl, gs, sink; float sx, sy, sz; int ride, said; float sayt; const char *say; float ax, ay, az, vx_, vz_, len, want, line, again, miss, hung; int side, swings, rig; bool xwall; float bx, by, bz, ux, uy, uz, flip, up_; } Pilot;             // b: which way his body points, sprung; u: how fast that turns
 #define ROPE 10
 typedef struct { int state; float t; int n[ROPE][3], o[ROPE][3]; } Rope;                              // 0 none, 1 held, 2 let go and falling. Beads in 1/256 units
 extern Rope rope;      // a: where the line holds. v_: the pivot he turns about
+#define N_MARK 26
+typedef struct { float x, z, s, c; bool on; } Mark;
+typedef struct { bool in, stop, rub; float x, y, z, yaw, vx, vz, f, slip, steer, roll, rv, pitch, wheel, shake, ding, honk, squeal, mt; int mi; Mark mark[N_MARK]; } Ride;       // his car, the Dorhawk
 typedef struct { bool on; int8_t ave, dir; uint8_t type, lane; float z, v, wait; } Car;
 typedef struct { float x, z, yaw, near; int type, id, frame; } Person;
 #define N_CAR 26
 #define N_FOLK 48
-enum { SFX_HORN, SFX_COO = 8, SFX_STEAM, SFX_LINE, SFX_LAUNCH };
+enum { SFX_HORN, SFX_COO = 8, SFX_STEAM, SFX_LINE, SFX_LAUNCH, SFX_DOOR, SFX_CRASH, SFX_SKID };
 enum { SC_FLY, SC_SYNTH, SC_SEQ, SC_ALBUM, SC_SCORE, SC_TUNE, SC_MENU, N_MENU = SC_MENU };
 enum { TAB_PAD, TAB_LEAD, TAB_BASS, TAB_DRUM, TAB_ARP, TAB_SONG, TAB_MOOD, N_TAB };
 typedef struct { uint8_t sound[5]; int8_t key, mode; uint8_t style, drone; float v[N_TAB][4]; } Synth;  // sliders 0..1, by tab; key 0..11, mode -1 is automatic; style 0 follows the city
@@ -40,7 +43,7 @@ typedef struct { uint32_t used, seed; Synth syn; Seq seq; } Slot;
 typedef struct { const char *name; uint32_t seed; uint8_t sound[5]; int8_t key, mode; uint8_t style, drone, v[N_TAB][4], theme[16], sound_theme, slow, has_theme; } Song;
 typedef struct {
     int screen, sel, tint, tab, song; Synth syn; Seq seq; float songt; bool live, roll_on, arm; Spot aim; Opts o; float x, y, z, yaw, pitch, roll, speed, throttle, t, cam, bend, swell, altT, idle, cd, M, mix;
-    bool has_way, autop, touch, street, boost, has_alt; float wx, wz; Cam eye; Jet jet; Pilot p; bool mute[6];
+    bool has_way, autop, touch, street, boost, has_alt; float wx, wz; Cam eye; Jet jet; Pilot p; Ride ride; bool mute[6];
 } Game;
 extern Game g;
 extern volatile int32_t dbg[48];
@@ -69,7 +72,18 @@ bool light_red(int ave, int j);
 bool vent(int i, int j);
 float vent_lift(float x, float y, float z);
 const char *chatter(const Person *p);
+// drive.c
+void car_park(float x, float z);
+void car_wait(float x, float z);
+bool car_near(float x, float y, float z);
+float car_roof(float x, float z);
+void car_push(float *x, float *z);
+void car_in(void);
+void car_button(void);
+void drive_step(float dt, int ix, bool gas, bool brake, bool slide, bool horn);
 // play.c
+bool wall_push(float *x, float *z, float y, float r);
+bool jet_push(float *x, float *z, float y, float pad, float most);
 void pilot_hand(float *h, float *mid);
 // render.c
 void render_init(void);

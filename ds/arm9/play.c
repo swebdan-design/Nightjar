@@ -31,12 +31,24 @@ static float ground(float x, float z, float feet) {
 static bool blocked(float x, float y, float z, float r) { int X = U(x), Y = U(y), Z = U(z), R = U(r); Solid *s = boxes(x, z); for (int i = 0; i < s->n; i++) { Box *b = &s->b[i]; if (Y < b->y1 + R && Y > b->y0 - R && abs(X - b->x) < b->a + R && abs(Z - b->z) < b->b + R) return true; } return false; }
 static bool inside(float x, float y, float z, float r) { int X = U(x), Y = U(y), Z = U(z), R = U(r), cx = fl(x / AVE), cz = fl(z / ST); for (int j = -1; j < 2; j++) { Cell *c = cell(cx, cz + j); for (int k = 0; k < c->n; k++) { Bld *b = &c->b[k]; if (Y < b->h + R && abs(X - b->x) < b->w + R && abs(Z - b->z) < b->d + R) return true; } } return false; }
 
+// a circle on the ground, pushed out of any building it is in
+bool wall_push(float *x, float *z, float y, float r) {
+    Solid *s = boxes(*x, *z); int R = U(r), lo = U(y + .8f), hi = U(y + 2.4f); bool hit = false; for (int i = 0; i < s->n; i++) { Box *b = &s->b[i]; if (b->y1 <= lo || b->y0 >= hi) continue; int X = U(*x), Z = U(*z), px = b->a + R - abs(X - b->x), pz = b->b + R - abs(Z - b->z); if (px <= 0 || pz <= 0) continue; if (px < pz) *x += (X < b->x ? -px : px) / 32.0f; else *z += (Z < b->z ? -pz : pz) / 32.0f; hit = true; } return hit;
+}
+// the whole wing is solid, in the jet's own axes: x across, z towards the nose
+bool jet_push(float *x, float *z, float y, float pad, float most) {
+    Jet *j = &g.jet; if (j->state == J_FLY || fabsf(j->y - y) >= 14 || j->y <= y - 2) return false; if (pad > 1 && j->y > y + 6) return false;
+    float s_ = sinf(j->yaw), c_ = cosf(j->yaw), dx = *x - j->x, dz = *z - j->z, lx = dx * c_ - dz * s_, lz = dx * s_ + dz * c_, side = 10.6f + pad - fabsf(lx), nose = 7.7f + pad - .65f * fabsf(lx) - lz, tail = lz + 6.3f + pad;
+    if (side <= 0 || nose <= 0 || tail <= 0) return false; if (side < nose && side < tail) lx += (lx < 0 ? -1 : 1) * minf(side, most); else if (tail < nose) lz -= minf(tail, most); else lz += minf(nose, most); *x = j->x + lx * c_ + lz * s_; *z = j->z - lx * s_ + lz * c_; return true;
+}
+
 // ---------------------------------------------------------------- the jet finds a place and flies there
 static Spot spot(float x, float y, float z, float yaw, bool roofs) {            // roofs: flying over them, so prefer them to the street
     int cx = fl(x / AVE), cz = fl(z / ST + .5f); Spot best = {x, base_y(x, z), z, yaw, false}; float bd = 1e9f, sy = sinf(yaw), cy = cosf(yaw);
 #define TRY(SX, SY, SZ, YAW, PAD) do { float dx = (SX) - x, dz = (SZ) - z, D = sqrtf(dx * dx + dz * dz), d = D + fabsf((SY) - y) * .7f - (dx * sy + dz * cy) / (D > 0 ? D : 1) * 5; if (d < bd) { bd = d; best = (Spot){SX, SY, SZ, YAW, PAD}; } } while (0)
     for (int i = -7; i <= 7; i++) for (int j = -2; j <= 2; j++) { int q = zone(cx + i, cz + j); if (q == Z_RIVER || zone(cx + i, cz + j - 1) == Z_RIVER) continue;
         float a = (cx + i) * AVE + 27, b = a + AVE - 54, X = clampf(x, a, b), Z = (cz + j) * ST, s = sy >= 0 ? 1 : -1; if ((X - x) * (X - x) + (Z - z) * (Z - z) < 121) X = x + s * 13 < a || x + s * 13 > b ? x - s * 13 : x + s * 13;
+        if (hypotf(X - g.ride.x, Z - g.ride.z) < 18) continue;                       // not on top of his car
         TRY(X, q == Z_PARK ? .7f : .45f, Z, s * PI_F / 2, false); }
     for (int i = -1; i < 2; i++) for (int j = -2; j <= 2; j++) { Cell *c = cell(cx + i, fl(z / ST) + j); for (int k = 0; k < c->n; k++) { Bld *b = &c->b[k]; if (b->type != 2 && b->type != 1) continue; float X = (b->x - (b->w >> 2)) / 32.0f, Y = b->h / 32.0f, Z = b->z / 32.0f - (b->type == 1 ? 2.5f : 0); bool up = b->type == 1 || cy >= 0; if (roofs) bd += 60; TRY(X, Y, Z, up ? 0 : PI_F, true); if (roofs) bd -= 60; } }
     return best;
@@ -59,12 +71,15 @@ static void jet_step(float dt) {
 }
 
 // ---------------------------------------------------------------- the pilot
-static void step_out(void) { Jet *j = &g.jet; Pilot *p = &g.p; float a = j->yaw + PI_F; *p = (Pilot){.on = true, .state = P_AIR, .pose = POSE_JUMP, .x = j->x + sinf(a) * 7.2f, .y = j->y, .z = j->z + cosf(a) * 7.2f, .vy = 7, .yaw = j->yaw, .cam = j->yaw, .cd = 12, .up = 4.6f, .tl = -.2f}; p->by = 1; rope.state = 0; p->sx = p->x; p->sy = j->y - GEAR; p->sz = p->z; }
+static void step_out(void) { Jet *j = &g.jet; Pilot *p = &g.p; float a = j->yaw + PI_F; *p = (Pilot){.on = true, .state = P_AIR, .pose = POSE_JUMP, .x = j->x + sinf(a) * 7.2f, .y = j->y, .z = j->z + cosf(a) * 7.2f, .vy = 7, .yaw = j->yaw, .cam = j->yaw, .cd = 12, .up = 4.6f, .tl = -.2f}; p->by = 1; rope.state = 0; p->sx = p->x; p->sy = j->y - GEAR; p->sz = p->z; car_wait(j->x, j->z); }
+static bool by_car(void) { Pilot *p = &g.p; return p->on && p->state != P_DRIVE && car_near(p->x, p->y, p->z); }
 static bool close_by(void) { return hypotf(g.jet.x - g.p.x, g.jet.z - g.p.z) < 17 && fabsf(g.jet.y - g.p.y) < 7; }
 bool aim_at(Spot *s) { if (g.jet.state != J_FLY) return false; *s = spot(g.x + sinf(g.yaw) * 22, g.y, g.z + cosf(g.yaw) * 22, g.yaw, g.y > 24); return true; }
 void pilot_button(void) {
     Jet *j = &g.jet; Pilot *p = &g.p;
     if (!p->on) { if (j->state != J_FLY) return; j->x = g.x; j->y = g.y; j->z = g.z; j->yaw = g.yaw; j->roll = g.roll; j->pitch = 0; j->gear = false; g.autop = g.has_way = false; Spot s; aim_at(&s); send(s, false); return; }
+    if (p->state == P_DRIVE) { car_button(); return; }
+    if (by_car()) { car_in(); return; }                                 // a few steps from the car, Y is the car. Further off it is the jet
     if (j->state == J_PARKED && close_by()) { p->on = false; j->state = J_FLY; j->gear = false; g.x = j->x; g.y = j->y + 1; g.z = j->z; g.yaw = j->yaw; g.speed = 6; g.pitch = g.roll = g.boost = 0; g.street = !j->to.pad; g.has_alt = true; g.altT = j->to.pad ? minf(205, j->to.y + 22) : 8; return; }
     if (j->state == J_COMING) return; if (p->state == P_GROUND) p->call = .9f; j->gear = false; float t = p->state == P_GROUND ? 0 : minf(maxf(p->y - ground(p->x, p->z, p->y), 0) / maxf(-p->vy, 5), 8);      // called in the air: meet him where he comes down
     send(spot(p->x + p->vx * t, t > 0 ? ground(p->x + p->vx * t, p->z + p->vz * t, p->y) : p->y, p->z + p->vz * t, p->cam, false), true);
@@ -143,8 +158,10 @@ static void swing(Pilot *p, float dt, int ix, int iy, bool hold) {
     if (ahead > 0 && (p->vy > 0 ? p->y + HAND > p->ay - p->len * .6f || v < 9 : v < 9)) let_go(p, false); else if ((p->hung += dt) > 2.6f) let_go(p, false);                       // top of the arc: go by itself, and a held trigger throws the next line
 }
 static float down(float v, float dt) { return maxf(0, v - dt); }
+static uint32_t keys_, new_;
 static void pilot_step(float dt, int ix, int iy, bool sprint, bool line, bool pull) {
-    Pilot *p = &g.p; float was = p->y; p->call = down(p->call, dt); p->land = down(p->land, dt); p->wet = down(p->wet, dt); p->ph += dt * (p->state == P_GROUND ? hypotf(p->vx, p->vz) / 11 : 1); if (p->ph > 64) p->ph -= 64;
+    Pilot *p = &g.p; if (p->state == P_DRIVE) { drive_step(dt, ix, iy > 0 || (keys_ & KEY_A), iy < 0 || (keys_ & KEY_B), line, new_ & KEY_SELECT); return; }
+    float was = p->y; p->call = down(p->call, dt); p->land = down(p->land, dt); p->wet = down(p->wet, dt); p->ph += dt * (p->state == P_GROUND ? hypotf(p->vx, p->vz) / 11 : 1); if (p->ph > 64) p->ph -= 64;
     p->again = down(p->again, dt); p->miss = down(p->miss, dt); if (pull && p->state == P_GROUND) { p->vy = 20; p->y += .1f; p->state = P_AIR; p->ride = 0; p->again = .3f; if (hypotf(p->vx, p->vz) < 14) { p->vx = sinf(p->yaw) * 14; p->vz = cosf(p->yaw) * 14; } }
     if (line && p->again <= 0 && (pull || p->vy < 5 || p->state == P_GLIDE) && (p->state == P_AIR || p->state == P_GLIDE)) { if (p->state == P_GLIDE) { fold(p); if (!grab(p, ix, iy)) { open_wings(p); p->again = .12f; if (pull) p->miss = 1.2f; } } else if (!grab(p, ix, iy)) { p->again = .1f; if (pull) p->miss = 1.2f; } }
     if (p->state == P_SWING) swing(p, dt, ix, iy, line);
@@ -162,14 +179,13 @@ static void pilot_step(float dt, int ix, int iy, bool sprint, bool line, bool pu
         if (px < pz) { p->x += (X < b->x ? -px : px) / 32.0f; p->vx = 0; } else { p->z += (Z < b->z ? -pz : pz) / 32.0f; p->vz = 0; }
         if (p->state == P_GLIDE) { p->yaw += wrapf(card_of(p->yaw, px < pz) - p->yaw) * minf(1, dt * 6); p->gs = maxf(12, p->gs - dt * 25); } }
     Jet *j = &g.jet; if (!ix && !iy && p->state == P_GROUND && j->state == J_COMING) p->cam += wrapf(atan2f(j->to.x - p->x, j->to.z - p->z) - p->cam) * minf(1, dt * 1.6f);
-    if (j->state != J_FLY && fabsf(j->y - p->y) < 14 && j->y > p->y - 2) {      // the whole wing is solid, in the jet's own axes: x across, z towards the nose
-        float s_ = sinf(j->yaw), c_ = cosf(j->yaw), dx = p->x - j->x, dz = p->z - j->z, lx = dx * c_ - dz * s_, lz = dx * s_ + dz * c_, side = 10.6f - fabsf(lx), nose = 7.7f - .65f * fabsf(lx) - lz, tail = lz + 6.3f;
-        if (side > 0 && nose > 0 && tail > 0) { float q = j->state == J_PARKED ? 99 : dt * 14; if (side < nose && side < tail) lx += (lx < 0 ? -1 : 1) * minf(side, q); else if (tail < nose) lz -= minf(tail, q); else lz += minf(nose, q); p->x = j->x + lx * c_ + lz * s_; p->z = j->z - lx * s_ + lz * c_; } }
+    jet_push(&p->x, &p->z, p->y, 0, j->state == J_PARKED ? 99 : dt * 14);
     float f = ground(p->x, p->z, maxf(was, p->y)), top; int on = p->ride; p->ride = 0;
     if (on && cars[on - 1].on && p->state == P_GROUND) p->z += cars[on - 1].dir * cars[on - 1].v * dt;                     // riding on a roof
     if (p->y < 5) { int c = car_at(p->x, p->z, .25f, &top); if (c) { Car *k = &cars[c - 1]; if (maxf(was, p->y) >= top - .9f) { if (top > f) { f = top; p->ride = c; } }
             else if (k->v > 5) { p->vy = 15; p->y += .3f; p->state = P_AIR; p->say = "Hey! Watch it!"; p->sayt = 2; sfx(SFX_HORN); }                 // over the bonnet
             else { const CarShape *q = &car_shape[k->type]; float dx = p->x - car_x(k), dz = p->z - k->z, ox = q->W / 32.0f + .25f - fabsf(dx), oz = q->L / 32.0f + .25f - fabsf(dz); if (ox < oz) p->x += dx < 0 ? -ox : ox; else p->z += dz < 0 ? -oz : oz; } } }
+    if (p->y < 5) { float h = car_roof(p->x, p->z); if (h > 0 && maxf(was, p->y) >= h - .9f) { if (h > f) f = h; } else if (p->y < 2.5f) car_push(&p->x, &p->z); }      // his own car: he can stand on it
     float up = vent_lift(p->x, p->y, p->z); if (up > 0 && p->state != P_GROUND) { if (p->state == P_AIR && p->vy < 4) open_wings(p); if (p->state == P_GLIDE) { p->sink += (-24 * up - 4 - p->sink) * minf(1, dt * 5); p->vy = -p->sink; } }
     p->sayt = down(p->sayt, dt); if (p->state == P_GROUND && p->sayt <= 0) for (int i = 0; i < n_folk; i++) { Person *q = &folk[i]; if (q->near > 0 && q->near < 3.4f && q->id != p->said) { p->said = q->id; p->say = chatter(q); p->sayt = 2.8f; break; } }
     if (p->state == P_GROUND) { if (p->y - f > 1.3f) { p->state = P_AIR; p->vy = 0; p->coy = .12f; } else p->y = f; }
@@ -178,7 +194,9 @@ static void pilot_step(float dt, int ix, int iy, bool sprint, bool line, bool pu
     if (p->state == P_GROUND) { if (f < 0) { p->wet = 1.4f; p->x = p->sx; p->y = p->sy; p->z = p->sz; p->vx = p->vz = 0; } else if (hypotf(p->vx, p->vz) < 30) { p->sx = p->x; p->sy = p->y; p->sz = p->z; } }
     shape(p, dt); rope_step(p, dt); p->pose = p->state == P_SWING || (p->state == P_AIR && p->swings) ? POSE_RIG : p->state == P_GLIDE ? POSE_GLIDE : p->state == P_AIR ? p->vy > -4 ? POSE_JUMP : POSE_FALL : p->land > .05f ? POSE_LAND : p->call > 0 ? POSE_CALL : hypotf(p->vx, p->vz) > 2 ? POSE_RUN : POSE_IDLE;
 }
-static Cam pilot_cam(void) { Pilot *p = &g.p; bool gl = p->state == P_GLIDE || (p->state == P_AIR && p->vy < -14); bool sw = p->state == P_SWING || (p->swings && p->state == P_AIR); float up = sw ? 4.2f : gl ? 7 : 4.6f, d = sw ? 13.5f : gl ? 14 : 11, s = sinf(p->cam), c = cosf(p->cam); while (d > 5 && blocked(p->x - s * d, p->y + up, p->z - c * d, 1)) d -= 1; p->cd += (d - p->cd) * (d < p->cd ? .5f : .08f); p->up += (up - p->up) * .08f; p->tl += ((sw ? -.02f + clampf(p->vy, -30, 30) * .006f : gl ? -.3f : -.2f) - p->tl) * .08f; return (Cam){p->x - s * p->cd, p->y + p->up, p->z - c * p->cd, p->cam, p->tl, p->bank * (sw ? -.2f : -.12f)}; }
+static Cam pilot_cam(void) { Pilot *p = &g.p;
+    if (p->state == P_DRIVE) { Ride *r = &g.ride; float v = clampf(fabsf(r->f) / 70, 0, 1), up = 4.4f, d = 12.6f + v * 3.4f, s = sinf(p->cam), c = cosf(p->cam), q = r->shake * sinf(g.t * 70); while (d > 7 && blocked(p->x - s * d, p->y + up, p->z - c * d, 1)) d -= 1; p->cd += (d - p->cd) * (d < p->cd ? .4f : .09f); p->up += (up - p->up) * .1f; p->tl += (-.13f - p->tl) * .1f; return (Cam){p->x - s * p->cd, p->y + p->up + q * .5f, p->z - c * p->cd, p->cam, p->tl + q * .012f, r->roll * -.35f}; }
+    bool gl = p->state == P_GLIDE || (p->state == P_AIR && p->vy < -14); bool sw = p->state == P_SWING || (p->swings && p->state == P_AIR); float up = sw ? 4.2f : gl ? 7 : 4.6f, d = sw ? 13.5f : gl ? 14 : 11, s = sinf(p->cam), c = cosf(p->cam); while (d > 5 && blocked(p->x - s * d, p->y + up, p->z - c * d, 1)) d -= 1; p->cd += (d - p->cd) * (d < p->cd ? .5f : .08f); p->up += (up - p->up) * .08f; p->tl += ((sw ? -.02f + clampf(p->vy, -30, 30) * .006f : gl ? -.3f : -.2f) - p->tl) * .08f; return (Cam){p->x - s * p->cd, p->y + p->up, p->z - c * p->cd, p->cam, p->tl, p->bank * (sw ? -.2f : -.12f)}; }
 static Cam jet_cam(void) { float s = sinf(g.cam), c = cosf(g.cam), l = lowness(g.y), up = 10 - l * 4.6f, d = 27 - l * 3; while (d > 7 && inside(g.x - s * d, g.y + up, g.z - c * d, 1.5f)) d -= 2; g.cd += (d - g.cd) * (d < g.cd ? .6f : .08f); return (Cam){g.x - s * g.cd, maxf(3, g.y + up), g.z - c * g.cd, g.cam, -.18f + l * .15f + g.pitch * .35f, g.roll * -.16f}; }
 Cam game_view(void) {
     if (!g.live) return (Cam){40 + sinf(g.t * .1f) * 14, 128, 540 + g.t * 4, sinf(g.t * .05f) * .2f, -.1f, 0};
@@ -187,12 +205,12 @@ Cam game_view(void) {
 #define L(k) (a.k + (b.k - a.k) * m)
     return (Cam){L(x), L(y), L(z), a.yaw + wrapf(b.yaw - a.yaw) * m, L(pitch), L(roll)};
 }
-const char *hint(void) { Jet *j = &g.jet; if (!g.p.on) return j->state == J_FLY ? g.aim.pad && !g.autop ? "Y: Land on roof" : "Y: Land, get out" : "Landing"; return j->state == J_COMING ? "Jet on its way" : close_by() ? "Y: Get in" : j->y < g.p.y - 7 && hypotf(j->x - g.p.x, j->z - g.p.z) < 42 ? "Jet is below you" : "Y: Call jet"; }
-bool hint_busy(void) { return g.jet.state == J_COMING; }
-const char *tip(void) { Pilot *p = &g.p; return !p->on ? "" : p->sayt > 0 ? p->say : p->ride ? "Riding. A: jump off" : p->wet > 0 ? "Fished out" : p->state == P_SWING ? "Let go of R to launch" : p->miss > 0 ? "No wall in reach" : p->state == P_GLIDE ? "A: fold wings  R: swing" : p->state == P_AIR ? "A: open wings  R: swing" : "A: jump  B: sprint  R: swing"; }
+const char *hint(void) { Jet *j = &g.jet; if (!g.p.on) return j->state == J_FLY ? g.aim.pad && !g.autop ? "Y: Land on roof" : "Y: Land, get out" : "Landing"; if (g.p.state == P_DRIVE) return g.ride.stop ? "Stopping" : "Y: Get out"; if (by_car()) return "Y: Drive"; return j->state == J_COMING ? "Jet on its way" : close_by() ? "Y: Get in" : j->y < g.p.y - 7 && hypotf(j->x - g.p.x, j->z - g.p.z) < 42 ? "Jet is below you" : "Y: Call jet"; }
+bool hint_busy(void) { return g.p.on && g.p.state == P_DRIVE ? g.ride.stop : g.jet.state == J_COMING && !by_car(); }
+const char *tip(void) { Pilot *p = &g.p; return !p->on ? "" : p->state == P_DRIVE ? "A: go  B: brake  R: slide" : p->sayt > 0 ? p->say : p->ride ? "Riding. A: jump off" : p->wet > 0 ? "Fished out" : p->state == P_SWING ? "Let go of R to launch" : p->miss > 0 ? "No wall in reach" : p->state == P_GLIDE ? "A: fold wings  R: swing" : p->state == P_AIR ? "A: open wings  R: swing" : "A: jump  B: sprint  R: swing"; }
 
 void go_street(bool on) { g.street = on; g.has_alt = true; g.altT = on ? 8 : 100; g.idle = 0; }
-void game_init(void) { g = (Game){.screen = SC_MENU, .o = {1, .92f, .25f, .35f}, .z = 560, .y = 100, .speed = 40, .throttle = .4f, .autop = true, .has_alt = true, .altT = 100, .cd = 27, .M = .2f, .roll_on = true, .seq = {.slow = 1, .bars = 1, .oct = 1, .solo = 1}}; city_reset(); solids_reset(); song_play(0); }
+void game_init(void) { g = (Game){.screen = SC_MENU, .o = {1, .92f, .25f, .35f}, .z = 560, .y = 100, .speed = 40, .throttle = .4f, .autop = true, .has_alt = true, .altT = 100, .cd = 27, .M = .2f, .roll_on = true, .seq = {.slow = 1, .bars = 1, .oct = 1, .solo = 1}}; city_reset(); solids_reset(); song_play(0); car_park(0, 640); }
 
 void game_step(float dt, uint32_t held, uint32_t dn) {
     static float tuned[2] = {1, .92f}; if (tuned[0] != g.o.height || tuned[1] != g.o.density) { tuned[0] = g.o.height; tuned[1] = g.o.density; city_reset(); solids_reset(); }
@@ -206,7 +224,7 @@ void game_step(float dt, uint32_t held, uint32_t dn) {
     else if (dn & (g.p.on ? KEY_L : KEY_L | KEY_R)) g.screen = (g.screen + (g.p.on || dn & KEY_R ? 1 : N_MENU - 1)) % N_MENU;     // turn the page: the flight goes on above. On foot R is the line, so L goes round
     if (g.screen != SC_MENU) g.live = true; if (g.screen != was) { g.arm = false; save_now(); }
     if (!g.live) return; if (g.screen == SC_MENU || was == SC_MENU) held = dn = 0;                                 // the menu has the buttons; the jet holds its course
-    if (g.p.on && (dn & KEY_A)) jump(&g.p); if (g.p.on && (dn & KEY_B)) fold(&g.p);
+    keys_ = held; new_ = dn; if (g.p.on && g.p.state != P_DRIVE) { if (dn & KEY_A) jump(&g.p); if (dn & KEY_B) fold(&g.p); }
     int ix = !!(held & KEY_RIGHT) - !!(held & KEY_LEFT), iy = !!(held & KEY_DOWN) - !!(held & KEY_UP); float tx = ix, ty = iy;
     if (g.jet.state != J_FLY) { Jet *j = &g.jet; jet_step(dt); g.x = j->x; g.y = j->y; g.z = j->z; g.yaw = j->yaw; g.roll = j->roll; g.pitch = j->pitch; g.boost = j->boost; g.speed = 0; if (!g.p.on || g.mix > .99f) g.cam += wrapf(g.yaw - g.cam) * minf(1, dt * 2.5f); if (!g.p.on && j->state == J_PARKED) step_out(); if (g.p.on) pilot_step(dt, ix, -iy, held & KEY_B, held & KEY_R, dn & KEY_R); return; }
     if (ix || iy) g.autop = g.has_way = false; if (iy) g.has_alt = false; float low = lowness(g.y);
@@ -229,8 +247,10 @@ void game_step(float dt, uint32_t held, uint32_t dn) {
 #ifdef PROBE
 int off_wall(void) {                                                // checked against the drawn building parts, not the boxes the throw used
     int X = U(g.p.ax), Y = U(g.p.ay), Z = U(g.p.az), cx = fl(g.p.ax / AVE), cz = fl(g.p.az / ST); for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) { Cell *c = cell(cx + i, cz + j); for (int k = 0; k < c->n; k++) for (int q = 0; q < c->b[k].np; q++) { Part *b = &c->b[k].p[q]; if (Y < b->y0 || Y > b->y1) continue; int a = b->a + (b->c - b->a) * (Y - b->y0) / (b->y1 - b->y0), d = b->b + (b->d - b->b) * (Y - b->y0) / (b->y1 - b->y0), ex = abs(X - b->x) - a, ez = abs(Z - b->z) - d, e = ex > ez ? ex : ez; if (e > -20 && e < 20) return 0; } } return 1; }
+int car_stuck(void) { Ride *r = &g.ride; for (int i = 0; i < 3; i++) { static const float k[] = {-4.3f, -.4f, 3.4f}; float X = r->x + sinf(r->yaw) * k[i], Z = r->z + cosf(r->yaw) * k[i]; if (wall_push(&X, &Z, r->y, 1.2f) || zone(fl(X / AVE), fl(Z / ST)) == Z_RIVER) return 1; } return 0; }
 void probe(int cmd, float x, float y, float z, float yaw) {
     g.screen = SC_FLY; g.live = true; g.autop = g.has_way = false; g.jet.state = J_FLY; g.p.on = false; g.mix = 0; g.x = x; g.y = y; g.z = z; g.yaw = g.cam = yaw; g.speed = 20; g.has_alt = true; g.altT = y; g.street = y < 24;
+    if (cmd == 4 || cmd == 5) { probe(3, x - cosf(yaw) * (cmd == 4 ? 14 : 4), 0, z + sinf(yaw) * (cmd == 4 ? 14 : 4), yaw); g.ride = (Ride){.x = x, .y = .45f, .z = z, .yaw = yaw}; if (cmd == 5) car_in(); return; }
     if (cmd == 3) { Jet *j = &g.jet; j->to = spot(x, 95, z + 160, yaw, true); j->x = j->to.x; j->z = j->to.z; j->y = j->to.y + GEAR; j->yaw = j->to.yaw; j->state = J_PARKED; j->gear = true; step_out(); g.p.x = x; g.p.y = y; g.p.z = z; g.p.vy = 0; g.p.yaw = g.p.cam = yaw; g.mix = 1; }
     if (cmd == 2) { g.y = 200; Spot s = spot(x, 95, z, yaw, false); Jet *j = &g.jet; j->to = s; j->x = s.x; j->z = s.z; j->y = s.y + GEAR; j->yaw = s.yaw; j->state = J_PARKED; j->gear = true; g.x = j->x; g.y = j->y; g.z = j->z; step_out(); g.mix = 1; }
 }
