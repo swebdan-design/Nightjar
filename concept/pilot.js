@@ -85,7 +85,7 @@ const Pilot = (() => {
   }
 
   // ---------------------------------------------------------------- him
-  const out = (g) => { const j = g.jet, a = j.yaw + Math.PI / 2; g.p = { x: j.x + Math.sin(a) * 4.6 , y: j.y, z: j.z + Math.cos(a) * 4.6, vx: 0, vy: 7, vz: 0, yaw: j.yaw, cam: j.yaw, state: 'air', pose: 'jump', ph: 0, bank: 0, coy: 0, land: 0, call: 0, wet: 0, cd: 12 }; g.p.safe = [g.p.x, j.y - GEAR, g.p.z]; };
+  const out = (g) => { const j = g.jet, a = j.yaw + Math.PI; g.p = { x: j.x + Math.sin(a) * 7.2, y: j.y, z: j.z + Math.cos(a) * 7.2, vx: 0, vy: 7, vz: 0, yaw: j.yaw, cam: j.yaw, state: 'air', pose: 'jump', ph: 0, bank: 0, coy: 0, land: 0, call: 0, wet: 0, cd: 12 }; g.p.safe = [g.p.x, j.y - GEAR, g.p.z]; };
   // the one button that does the obvious thing: land, get in, or call
   function button(g) { const j = g.jet, p = g.p;
     if (!p) { if (j.state !== 'fly') return; Object.assign(j, { x: g.x, y: g.y, z: g.z, yaw: g.yaw, roll: g.roll, pitch: 0 }); g.auto = false; g.way = null; send(g, spot(g.x + Math.sin(g.yaw) * 22, g.y, g.z + Math.cos(g.yaw) * 22, g.yaw, g.o), false); return; }
@@ -108,7 +108,8 @@ const Pilot = (() => {
     // walls, then floors
     for (const b of boxes(p.x, p.z, o)) { if (b[5] <= was + 1.2 || b[4] >= p.y + H) continue; const px = b[2] + .7 - Math.abs(p.x - b[0]), pz = b[3] + .7 - Math.abs(p.z - b[1]); if (px <= 0 || pz <= 0) continue; if (px < pz) { p.x += Math.sign(p.x - b[0] || 1) * px; p.vx = 0; } else { p.z += Math.sign(p.z - b[1] || 1) * pz; p.vz = 0; } if (p.state === 'glide') { const card = px < pz ? (Math.cos(p.yaw) >= 0 ? 0 : Math.PI) : Math.sin(p.yaw) >= 0 ? Math.PI / 2 : -Math.PI / 2; p.yaw += wrap(card - p.yaw) * Math.min(1, dt * 6); p.gs = Math.max(12, p.gs - dt * 25); } }
     if (!ix && !iy && p.state === 'ground' && g.jet.state === 'coming') p.cam += wrap(Math.atan2(g.jet.to.x - p.x, g.jet.to.z - p.z) - p.cam) * Math.min(1, dt * 1.6);   // look where it will land
-    const j = g.jet; if (j.state !== 'fly' && Math.abs(j.y - p.y) < 14 && j.y > p.y - 2) { const dx = p.x - j.x, dz = p.z - j.z, d = Math.hypot(dx, dz) || .1; if (d < 4.2) { const q = Math.min(4.2 - d, dt * 14), side = d < .5 ? [Math.cos(j.yaw), -Math.sin(j.yaw)] : [dx / d, dz / d]; p.x += side[0] * q; p.z += side[1] * q; } }
+    // the whole wing is solid, in the jet's own axes: x across, z towards the nose
+    const j = g.jet; if (j.state !== 'fly' && Math.abs(j.y - p.y) < 14 && j.y > p.y - 2) { const S = Math.sin(j.yaw), C = Math.cos(j.yaw), dx = p.x - j.x, dz = p.z - j.z; let lx = dx * C - dz * S, lz = dx * S + dz * C; const side = 10.6 - Math.abs(lx), nose = 7.7 - .65 * Math.abs(lx) - lz, tail = lz + 6.3; if (side > 0 && nose > 0 && tail > 0) { const q = j.state === 'parked' ? 99 : dt * 14; if (side < nose && side < tail) lx += (lx < 0 ? -1 : 1) * Math.min(side, q); else if (tail < nose) lz -= Math.min(tail, q); else lz += Math.min(nose, q); p.x = j.x + lx * C + lz * S; p.z = j.z - lx * S + lz * C; } }
     const f = ground(p.x, p.z, Math.max(was, p.y), o);
     if (p.state === 'ground') { if (p.y - f > 1.3) { p.state = 'air'; p.vy = 0; p.coy = .12; } else p.y = f; }
     else if (p.y <= f) { p.y = f; p.land = p.state === 'glide' || p.vy < -20 ? .28 : 0; p.state = 'ground'; p.vy = 0; }

@@ -59,7 +59,7 @@ static void jet_step(float dt) {
 }
 
 // ---------------------------------------------------------------- the pilot
-static void step_out(void) { Jet *j = &g.jet; Pilot *p = &g.p; float a = j->yaw + PI_F / 2; *p = (Pilot){.on = true, .state = P_AIR, .pose = POSE_JUMP, .x = j->x + sinf(a) * 4.6f, .y = j->y, .z = j->z + cosf(a) * 4.6f, .vy = 7, .yaw = j->yaw, .cam = j->yaw, .cd = 12, .up = 4.6f, .tl = -.2f}; p->sx = p->x; p->sy = j->y - GEAR; p->sz = p->z; }
+static void step_out(void) { Jet *j = &g.jet; Pilot *p = &g.p; float a = j->yaw + PI_F; *p = (Pilot){.on = true, .state = P_AIR, .pose = POSE_JUMP, .x = j->x + sinf(a) * 7.2f, .y = j->y, .z = j->z + cosf(a) * 7.2f, .vy = 7, .yaw = j->yaw, .cam = j->yaw, .cd = 12, .up = 4.6f, .tl = -.2f}; p->sx = p->x; p->sy = j->y - GEAR; p->sz = p->z; }
 static bool close_by(void) { return hypotf(g.jet.x - g.p.x, g.jet.z - g.p.z) < 17 && fabsf(g.jet.y - g.p.y) < 7; }
 void pilot_button(void) {
     Jet *j = &g.jet; Pilot *p = &g.p;
@@ -87,7 +87,9 @@ static void pilot_step(float dt, int ix, int iy, bool sprint) {
         if (px < pz) { p->x += (X < b->x ? -px : px) / 32.0f; p->vx = 0; } else { p->z += (Z < b->z ? -pz : pz) / 32.0f; p->vz = 0; }
         if (p->state == P_GLIDE) { p->yaw += wrapf(card_of(p->yaw, px < pz) - p->yaw) * minf(1, dt * 6); p->gs = maxf(12, p->gs - dt * 25); } }
     Jet *j = &g.jet; if (!ix && !iy && p->state == P_GROUND && j->state == J_COMING) p->cam += wrapf(atan2f(j->to.x - p->x, j->to.z - p->z) - p->cam) * minf(1, dt * 1.6f);
-    if (j->state != J_FLY && fabsf(j->y - p->y) < 14 && j->y > p->y - 2) { float dx = p->x - j->x, dz = p->z - j->z, d = hypotf(dx, dz); if (d < 4.2f) { float q = minf(4.2f - d, dt * 14); if (d < .5f) { dx = cosf(j->yaw); dz = -sinf(j->yaw); d = 1; } p->x += dx / d * q; p->z += dz / d * q; } }
+    if (j->state != J_FLY && fabsf(j->y - p->y) < 14 && j->y > p->y - 2) {      // the whole wing is solid, in the jet's own axes: x across, z towards the nose
+        float s_ = sinf(j->yaw), c_ = cosf(j->yaw), dx = p->x - j->x, dz = p->z - j->z, lx = dx * c_ - dz * s_, lz = dx * s_ + dz * c_, side = 10.6f - fabsf(lx), nose = 7.7f - .65f * fabsf(lx) - lz, tail = lz + 6.3f;
+        if (side > 0 && nose > 0 && tail > 0) { float q = j->state == J_PARKED ? 99 : dt * 14; if (side < nose && side < tail) lx += (lx < 0 ? -1 : 1) * minf(side, q); else if (tail < nose) lz -= minf(tail, q); else lz += minf(nose, q); p->x = j->x + lx * c_ + lz * s_; p->z = j->z - lx * s_ + lz * c_; } }
     float f = ground(p->x, p->z, maxf(was, p->y));
     if (p->state == P_GROUND) { if (p->y - f > 1.3f) { p->state = P_AIR; p->vy = 0; p->coy = .12f; } else p->y = f; }
     else if (p->y <= f) { p->y = f; p->land = p->state == P_GLIDE || p->vy < -20 ? .28f : 0; p->state = P_GROUND; p->vy = 0; }

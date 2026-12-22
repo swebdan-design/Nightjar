@@ -19,6 +19,10 @@ int main(void) {
         while (frames == last) swiWaitForVBlank();                 // the capture needs one full refresh
         uint32_t f = ticks(); ink_pass(); top_rain(g.o.rain, g.t); if (g.screen == SC_MENU) top_plate(); else if (g.screen == SC_FLY && g.p.on) top_text(10, 178, tip(), true);
         music_pump(); uint32_t k = ticks();
-        dbg[0] = d; dbg[1] = b - a; dbg[2] = e - b; dbg[3] = k - f; dbg[4] = i - h; dbg[5] = st_polys; dbg[6] = st_verts; dbg[7]++; dbg[8] = (int)g.x; dbg[9] = (int)g.y; dbg[10] = (int)g.z; dbg[11] = g.jet.state; dbg[12] = g.p.on ? g.p.state : -1; if (d > 2) dbg[13]++; if (st_verts > dbg[14]) dbg[14] = st_verts; if ((int32_t)(e - b) > dbg[15]) dbg[15] = e - b; dbg[16] = (int)g.p.x; dbg[17] = (int)g.p.y; dbg[18] = (int)g.p.z; DC_FlushRange((void *)dbg, sizeof dbg);
+        dbg[0] = d; dbg[1] = b - a; dbg[2] = e - b; dbg[3] = k - f; dbg[4] = i - h; dbg[5] = st_polys; dbg[6] = st_verts; dbg[7]++; dbg[8] = (int)g.x; dbg[9] = (int)g.y; dbg[10] = (int)g.z; dbg[11] = g.jet.state; dbg[12] = g.p.on ? g.p.state : -1; if (d > 2) dbg[13]++; if (st_verts > dbg[14]) dbg[14] = st_verts; if ((int32_t)(e - b) > dbg[15]) dbg[15] = e - b; dbg[16] = (int)g.p.x; dbg[17] = (int)g.p.y; dbg[18] = (int)g.p.z; 
+#ifdef PROBE                                                       // frames spent inside a parked jet
+        if (g.p.on && g.jet.state == J_PARKED) { float S = sinf(g.jet.yaw), C = cosf(g.jet.yaw), dx = g.p.x - g.jet.x, dz = g.p.z - g.jet.z, lx = fabsf(dx * C - dz * S), lz = dx * S + dz * C; dbg[21]++; if (lx < 10.4f && lz > -6.1f && lz < 7.5f - .65f * lx && fabsf(g.jet.y - 1.7f - g.p.y) < 2) dbg[22]++; }
+#endif
+        DC_FlushRange((void *)dbg, sizeof dbg);
     }
 }
