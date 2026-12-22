@@ -30,7 +30,7 @@ static void fly_in(float dt) {                                      // round beh
 static void asleep(void) { city_back(); solids_reset(); hang.on = 0; }
 static void step_up(void) {                                         // up the stairs, and out behind the jet
     asleep(); Pilot *p = &g.p; float y; park_jet(); luna_at(0, -4, 0, &p->x, &y, &p->z); p->y = luna_top(p->x, p->z); p->sx = p->x; p->sy = p->y; p->sz = p->z; p->yaw = p->cam = g.luna.yaw; p->state = P_GROUND; p->vx = p->vy = p->vz = 0; p->aboard = true; }
-void hang_up(void) { if (hang.on == 2 && hang.t > .3f) { shut_go(0, 4, 0, .6f, step_up); shut.note = "Up on deck"; } }
+void hang_up(void) { if (hang.on == 2 && hang.t > .3f && !shut.on) { shut_go(0, 4, 0, .6f, step_up); shut.note = "Up on deck"; } }
 static int go_; static void leave_(int i); static void leave_now(void) { leave_(go_); }
 static void leave(int i) { static char t[40]; const char *n = i ? kinds[i - 1].name : "Nightjar"; go_ = i; shut_go(0, 4, 0, .8f, leave_now); snprintf(t, sizeof t, i && !(kinds[i - 1].f & (K_PLANE | K_AIR)) ? "Dropping the %s" : "Out in the %s", n); shut.note = t; }
 static void leave_(int i) {                                         // astern of her, clear of the hatch, going away
