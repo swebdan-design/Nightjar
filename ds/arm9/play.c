@@ -59,7 +59,7 @@ static void jet_step(float dt) {
 }
 
 // ---------------------------------------------------------------- the pilot
-static void step_out(void) { Jet *j = &g.jet; Pilot *p = &g.p; float a = j->yaw + PI_F; *p = (Pilot){.on = true, .state = P_AIR, .pose = POSE_JUMP, .x = j->x + sinf(a) * 7.2f, .y = j->y, .z = j->z + cosf(a) * 7.2f, .vy = 7, .yaw = j->yaw, .cam = j->yaw, .cd = 12, .up = 4.6f, .tl = -.2f}; p->sx = p->x; p->sy = j->y - GEAR; p->sz = p->z; }
+static void step_out(void) { Jet *j = &g.jet; Pilot *p = &g.p; float a = j->yaw + PI_F; *p = (Pilot){.on = true, .state = P_AIR, .pose = POSE_JUMP, .x = j->x + sinf(a) * 7.2f, .y = j->y, .z = j->z + cosf(a) * 7.2f, .vy = 7, .yaw = j->yaw, .cam = j->yaw, .cd = 12, .up = 4.6f, .tl = -.2f}; p->by = 1; rope.state = 0; p->sx = p->x; p->sy = j->y - GEAR; p->sz = p->z; }
 static bool close_by(void) { return hypotf(g.jet.x - g.p.x, g.jet.z - g.p.z) < 17 && fabsf(g.jet.y - g.p.y) < 7; }
 bool aim_at(Spot *s) { if (g.jet.state != J_FLY) return false; *s = spot(g.x + sinf(g.yaw) * 22, g.y, g.z + cosf(g.yaw) * 22, g.yaw, g.y > 24); return true; }
 void pilot_button(void) {
@@ -88,21 +88,53 @@ static bool throw_line(Pilot *p, float head, int turn) {
                 if (X == tx && Z == tz) { float e = minf(minf(l, m), minf(n, o)); if (e == l) X = x0; else if (e == m) X = x1; else if (e == n) Z = z0; else Z = z1; } else { if (tx < x0) X = x0; else if (tx > x1) X = x1; if (tz < z0) Z = z0; else if (tz > z1) Z = z1; if (tx < x0 || tx > x1) Z = clampf(Z, z0 + .3f, z1 - .3f); }
                 float dx = X - p->x, dz = Z - p->z, D = sqrtf(dx * dx + dz * dz), f = dx * s_ + dz * c_, side = dx * c_ - dz * s_; if (D > 66 || f < 5) continue; int sg = side > 0 ? 1 : -1;
                 float score = fabsf(f - 26) + fabsf(side) * .35f + fabsf(want - p->y - 32) * .7f + (sg == p->side ? 7 : 0) - sg * turn * 16; int w = 0; for (int e = 1; e < 4; e++) if (bs[e] > bs[w]) w = e; if (score < bs[w]) { bs[w] = score; at[w][0] = X; at[w][1] = want; at[w][2] = Z; sd[w] = sg; } } } }
-    for (int n = 0; n < 4; n++) { int w = 0; for (int e = 1; e < 4; e++) if (bs[e] < bs[w]) w = e; if (bs[w] > 1e8f) return false; float *a = at[w]; if (clear_line(boxes((p->x + a[0]) / 2, (p->z + a[2]) / 2), p->x, p->y + HAND, p->z, a[0], a[1], a[2])) { p->ax = a[0]; p->ay = a[1]; p->az = a[2]; p->side = sd[w]; return true; } bs[w] = 1e9f; } return false;
+    for (int n = 0; n < 4; n++) { int w = 0; for (int e = 1; e < 4; e++) if (bs[e] < bs[w]) w = e; if (bs[w] > 1e8f) return false; float *a = at[w]; if (clear_line(boxes((p->x + a[0]) / 2, (p->z + a[2]) / 2), p->x, p->y + HAND, p->z, a[0], a[1], a[2])) { p->ax = a[0]; p->ay = a[1]; p->az = a[2]; p->side = sd[w]; p->xwall = false; { Solid *q = boxes(a[0], a[2]); int X = U(a[0]), Y = U(a[1]), Z = U(a[2]); for (int i = 0; i < q->n; i++) { Box *b = &q->b[i]; if (Y > b->y0 && Y < b->y1 && abs(Z - b->z) <= b->b && abs(abs(X - b->x) - b->a) < 6) p->xwall = true; } } return true; } bs[w] = 1e9f; } return false;
+}
+// ---- the rope itself: ten beads that keep their distance. It whips out, sags when slack, trails behind and falls away when let go
+Rope rope;
+void pilot_hand(float *h, float *mid) {                             // where the drawn hand and the middle of the body are
+    Pilot *p = &g.p; float s_ = sinf(p->yaw), c_ = cosf(p->yaw), k = p->state == P_SWING ? p->up_ : 0, hx = p->x, hy = p->y + HAND, hz = p->z, fy = p->y + 1.45f; mid[0] = hx - p->bx * 1.42f * k; mid[1] = fy + (hy - p->by * 1.42f - fy) * k; mid[2] = hz - p->bz * 1.42f * k;
+    float w = .24f * p->side; h[0] = mid[0] + p->bx * 1.42f + c_ * w; h[1] = mid[1] + p->by * 1.42f; h[2] = mid[2] + p->bz * 1.42f - s_ * w;
+}
+static int root(uint32_t v) { return sqrt32(v); }
+static void rope_step(Pilot *p, float dt) {
+    Rope *r = &rope; if (p->state == P_SWING && p->line > 0) r->state = 1; else if (r->state == 1) { r->state = 2; r->t = 0; } if (!r->state) return;
+    enum { last = ROPE - 1 }; int (*n)[3] = r->n, (*o)[3] = r->o, h[3], a[3] = {p->ax * 256, p->ay * 256, p->az * 256}, seg; static int len; { float f[3], m[3]; pilot_hand(f, m); for (int k = 0; k < 3; k++) h[k] = f[k] * 256; }
+    if (r->state == 1 && p->line < 1) {                             // on its way: loose curls that pull straight
+        int s_ = sinf(p->yaw) * 256, c_ = cosf(p->yaw) * 256, L = p->line * 256, big = (1 - p->line * .6f) * 384; static const int16_t side[] = {0, 255, 36, -250, -72, 240, 105, -225, -137, 60}, high[] = {0, -83, -202, 213, 65, -255, 100, 189, -224, 0};
+        for (int i = 0; i < ROPE; i++) { int t = L * i / last, w = side[i] * big >> 8; n[i][0] = h[0] + ((a[0] - h[0]) * t >> 8) + (c_ * w >> 8); n[i][1] = h[1] + ((a[1] - h[1]) * t >> 8) + (high[i] * big >> 9); n[i][2] = h[2] + ((a[2] - h[2]) * t >> 8) - (s_ * w >> 8); for (int k = 0; k < 3; k++) o[i][k] = n[i][k]; } return; }
+    if (r->state == 1) {                                            // carried along with him, less a little drag: that is the bow
+        for (int k = 0; k < 3; k++) { int d = h[k] - n[0][k]; for (int i = 0; i < last; i++) { int m = d * (last - i) * 24 >> 8; n[i][k] += m; o[i][k] += m; } }
+        int x = (a[0] - h[0]) >> 3, y = (a[1] - h[1]) >> 3, z = (a[2] - h[2]) >> 3; float pull = clampf((p->vx * p->vx + p->vy * p->vy + p->vz * p->vz) / p->len / 75, 0, 1); seg = (root(x * x + y * y + z * z) * 8 / last) * (int)(269 - 10 * pull) >> 8; }
+    else { if (r->t == 0) { int x = n[1][0] - n[0][0], y = n[1][1] - n[0][1], z = n[1][2] - n[0][2]; len = root(x * x + y * y + z * z); } seg = len; r->t += dt; if (r->t > 1.1f) { r->state = 0; return; } }
+    int held = r->state == 1, from = held, fall = (held ? 34 : 46) * dt * dt * 256, keep = held ? 243 : 252; for (int i = from; i < last; i++) for (int k = 0; k < 3; k++) { int v = (n[i][k] - o[i][k]) * keep / 256; o[i][k] = n[i][k]; n[i][k] += v - (k == 1 ? fall : 0); }
+    for (int k = 0; k < 3; k++) { if (held) o[0][k] = n[0][k] = h[k]; o[last][k] = n[last][k] = a[k]; }
+    int s2 = (seg >> 1) * (seg >> 1); for (int q = 0; q < 5; q++) for (int i = 0; i < last; i++) { int *u = n[i], *v = n[i + 1], x = v[0] - u[0], y = v[1] - u[1], z = v[2] - u[2], e = div64((int64_t)s2 << 12, ((x >> 1) * (x >> 1) + (y >> 1) * (y >> 1) + (z >> 1) * (z >> 1)) + s2 + 1) - 2048;
+        int eu = i >= from ? e : 0, ev = i + 1 < last ? e : 0; if (!eu) ev *= 2; if (!ev) eu *= 2; u[0] -= x * eu / 4096; u[1] -= y * eu / 4096; u[2] -= z * eu / 4096; v[0] += x * ev / 4096; v[1] += y * ev / 4096; v[2] += z * ev / 4096; }
+}
+// which shape he makes: from the angle of his body along the arc, then the launch, a tucked somersault and a dive
+static void shape(Pilot *p, float dt) {
+    float s_ = sinf(p->yaw), c_ = cosf(p->yaw), tx = 0, ty = 1, tz = 0; if (p->state == P_SWING && p->line >= 1) { float dx = p->ax - p->x, dy = p->ay - p->y - HAND, dz = p->az - p->z, D = sqrtf(dx * dx + dy * dy + dz * dz); if (D > 1) { tx = dx / D; ty = dy / D; tz = dz / D; } p->up_ = minf(1, p->up_ + dt * 6); } else if (p->state != P_SWING) p->up_ = 0;
+    float k = 95 * dt, c = 1 - minf(.9f, 9 * dt); p->ux = p->ux * c + (tx - p->bx) * k; p->uy = p->uy * c + (ty - p->by) * k; p->uz = p->uz * c + (tz - p->bz) * k; p->bx += p->ux * dt; p->by += p->uy * dt; p->bz += p->uz * dt; float L = sqrtf(p->bx * p->bx + p->by * p->by + p->bz * p->bz); if (L < .2f) { p->bx = p->bz = 0; p->by = L = 1; } p->bx /= L; p->by /= L; p->bz /= L;      // the body lags the line and swings past it
+    if (p->state == P_SWING) { p->flip = 0; float a = atan2f(p->bx * s_ + p->bz * c_, p->by); p->rig = p->line < 1 ? 0 : a > .68f ? 1 : a > .32f ? 2 : a > -.05f ? 3 : a > -.4f ? 4 : a > -.76f ? 5 : 6; }
+    else if (p->flip > 0) { p->flip = maxf(0, p->flip - dt); float u = 1 - p->flip / .85f; p->rig = u < .22f ? 7 : u < .86f ? 8 + ((int)((u - .22f) * 6.25f) & 3) : 7; }
+    else p->rig = p->vy < -15 ? 12 : 7;
 }
 static float speed3(Pilot *p) { return sqrtf(p->vx * p->vx + p->vy * p->vy + p->vz * p->vz); }
 static bool grab(Pilot *p, int ix, int iy) {
     float v = hypotf(p->vx, p->vz), head = v > 6 ? atan2f(p->vx, p->vz) : p->cam; if (ix || iy > 0) head += wrapf(p->cam + atan2f(ix * .7f, iy > 0 ? 1 : .6f) - head) * .6f; if (!throw_line(p, head, ix)) return false;
     float s_ = sinf(head), c_ = cosf(head), side = (p->ax - p->x) * c_ - (p->az - p->z) * s_, k = side * .86f; p->vx_ = p->ax - c_ * k; p->vz_ = p->az + s_ * k;                    // the wall pulls a little sideways, not into itself
     float dx = p->vx_ - p->x, dy = p->ay - p->y - HAND, dz = p->vz_ - p->z; p->len = sqrtf(dx * dx + dy * dy + dz * dz); float g0 = ground(p->x + dx, p->z + dz, p->y); p->want = clampf(p->ay - HAND - g0 - 4.5f, 7, p->len); if (p->want > 44) p->want = 44;
-    if (v < 24) { float a = maxf(v, 24); p->vx = s_ * a; p->vz = c_ * a; } p->state = P_SWING; p->line = p->hung = 0; p->swings++; p->yaw = head; sfx(SFX_LINE); return true;
+    if (v < 14) { p->vx = s_ * 14; p->vz = c_ * 14; } p->state = P_SWING; p->up_ = 0; p->line = p->hung = 0; p->swings++; p->yaw = head; sfx(SFX_LINE); return true;
 }
 static void let_go(Pilot *p, bool jump_) {
-    float v = hypotf(p->vx, p->vz); p->state = P_AIR; p->coy = 0; p->again = .22f; if (p->vy > -6) { float k = v > 1 ? minf(1.12f, 66 / v) : 1; p->vx *= k; p->vz *= k; p->vy = minf(maxf(p->vy, 0) * 1.05f + (jump_ ? 15 : 9), 34); sfx(SFX_LAUNCH); }
+    float v = hypotf(p->vx, p->vz); p->state = P_AIR; p->coy = 0; p->again = .22f; if (p->vy > -6) { float k = v > 1 ? minf(1.12f, 66 / v) : 1; p->vx *= k; p->vz *= k; p->vy = minf(maxf(p->vy, 0) * 1.05f + (jump_ ? 15 : 9), 34); if (p->vy > 12 && v > 18) p->flip = .85f; sfx(SFX_LAUNCH); }
 }
 static void swing(Pilot *p, float dt, int ix, int iy, bool hold) {
-    p->line = minf(1, p->line + dt * 7); if (!hold) { let_go(p, false); return; }
-    for (int n = 0; n < 2; n++) { float h = dt / 2, v = speed3(p), s_ = sinf(p->yaw), c_ = cosf(p->yaw); p->vy -= 40 * h; if (v < (iy > 0 ? 62 : 46)) { float a = iy > 0 ? 17 : iy < 0 ? -14 : 7; p->vx += s_ * a * h; p->vz += c_ * a * h; }
+    bool bite = p->line < 1; p->line = minf(1, p->line + dt * 6.5f); if (!hold) { let_go(p, false); return; }
+    if (p->line < 1) { p->vy -= 32 * dt; p->x += p->vx * dt; p->y += p->vy * dt; p->z += p->vz * dt; return; }                         // still falling free while the line is on its way
+    if (bite) { float dx = p->x - p->vx_, dy = p->y + HAND - p->ay, dz = p->z - p->vz_; p->len = sqrtf(dx * dx + dy * dy + dz * dz) * 1.01f; if (p->want > p->len) p->want = p->len; }
+    for (int n = 0; n < 2; n++) { float h = dt / 2, v = speed3(p), s_ = sinf(p->yaw), c_ = cosf(p->yaw); p->vy -= 40 * h; if (v < (iy > 0 ? 62 : 46)) { float a = v < 26 && iy >= 0 && p->hung < .9f ? 34 : iy > 0 ? 17 : iy < 0 ? -14 : 6; p->vx += s_ * a * h; p->vz += c_ * a * h; }
         p->vx += c_ * ix * 26 * h; p->vz -= s_ * ix * 26 * h; p->vx_ += c_ * ix * 5 * h; p->vz_ -= s_ * ix * 5 * h; p->len += (p->want - p->len) * minf(1, h * 3.4f); p->x += p->vx * h; p->y += p->vy * h; p->z += p->vz * h;
         float dx = p->x - p->vx_, dy = p->y + HAND - p->ay, dz = p->z - p->vz_, D = sqrtf(dx * dx + dy * dy + dz * dz); if (D > p->len) { float k = p->len / D, r; p->x = p->vx_ + dx * k; p->y = p->ay + dy * k - HAND; p->z = p->vz_ + dz * k; dx /= D; dy /= D; dz /= D; r = p->vx * dx + p->vy * dy + p->vz * dz; if (r > 0) { float keep = speed3(p); p->vx -= dx * r; p->vy -= dy * r; p->vz -= dz * r; float now = speed3(p); if (now > 1) { k = minf(1.25f, 1 + (keep / now - 1) * .8f); p->vx *= k; p->vy *= k; p->vz *= k; } } } }      // a taut line turns speed, it hardly spends it
     if (!ix) { float c = fl(p->yaw / (PI_F / 2) + .5f) * (PI_F / 2), cc = cosf(c), off = fabsf(cc) > .5f ? fl(p->x / AVE + .5f) * AVE - p->x : fl(p->z / ST + .5f) * ST - p->z, aim = c + clampf(off * (fabsf(cc) > .5f ? cc : -sinf(c)) * .02f, -.35f, .35f), a = wrapf(aim - p->yaw); if (fabsf(a) < .6f) { a *= minf(1, dt * 2.4f); float s = sinf(a), k = cosf(a), x = p->vx; p->vx = x * k + p->vz * s; p->vz = p->vz * k - x * s; } }      // hands off the stick, he follows the street
@@ -144,9 +176,9 @@ static void pilot_step(float dt, int ix, int iy, bool sprint, bool line, bool pu
     else if (p->y <= f) { p->y = f; p->land = p->state == P_SWING ? 0 : p->state == P_GLIDE || p->vy < -20 ? .28f : 0; p->state = P_GROUND; p->vy = 0; p->swings = 0; }
     else if (p->state == P_AIR && !line && p->vy < -26 && p->y - f < 13 && p->y - f > 3) open_wings(p);            // the coat catches him if you forget
     if (p->state == P_GROUND) { if (f < 0) { p->wet = 1.4f; p->x = p->sx; p->y = p->sy; p->z = p->sz; p->vx = p->vz = 0; } else if (hypotf(p->vx, p->vz) < 30) { p->sx = p->x; p->sy = p->y; p->sz = p->z; } }
-    p->pose = p->state == P_SWING ? (p->x - p->vx_) * sinf(p->yaw) + (p->z - p->vz_) * cosf(p->yaw) < 0 ? POSE_SWING : POSE_SWING2 : p->state == P_GLIDE ? POSE_GLIDE : p->state == P_AIR ? p->vy > -4 ? POSE_JUMP : POSE_FALL : p->land > .05f ? POSE_LAND : p->call > 0 ? POSE_CALL : hypotf(p->vx, p->vz) > 2 ? POSE_RUN : POSE_IDLE;
+    shape(p, dt); rope_step(p, dt); p->pose = p->state == P_SWING || (p->state == P_AIR && p->swings) ? POSE_RIG : p->state == P_GLIDE ? POSE_GLIDE : p->state == P_AIR ? p->vy > -4 ? POSE_JUMP : POSE_FALL : p->land > .05f ? POSE_LAND : p->call > 0 ? POSE_CALL : hypotf(p->vx, p->vz) > 2 ? POSE_RUN : POSE_IDLE;
 }
-static Cam pilot_cam(void) { Pilot *p = &g.p; bool gl = p->state == P_GLIDE || (p->state == P_AIR && p->vy < -14); bool sw = p->state == P_SWING || (p->swings && p->state == P_AIR); float up = sw ? 4.2f : gl ? 7 : 4.6f, d = sw ? 13.5f : gl ? 14 : 11, s = sinf(p->cam), c = cosf(p->cam); while (d > 5 && blocked(p->x - s * d, p->y + up, p->z - c * d, 1)) d -= 1; p->cd += (d - p->cd) * (d < p->cd ? .5f : .08f); p->up += (up - p->up) * .08f; p->tl += ((sw ? -.02f + clampf(p->vy, -30, 30) * .006f : gl ? -.3f : -.2f) - p->tl) * .08f; return (Cam){p->x - s * p->cd, p->y + p->up, p->z - c * p->cd, p->cam, p->tl, p->bank * -.12f}; }
+static Cam pilot_cam(void) { Pilot *p = &g.p; bool gl = p->state == P_GLIDE || (p->state == P_AIR && p->vy < -14); bool sw = p->state == P_SWING || (p->swings && p->state == P_AIR); float up = sw ? 4.2f : gl ? 7 : 4.6f, d = sw ? 13.5f : gl ? 14 : 11, s = sinf(p->cam), c = cosf(p->cam); while (d > 5 && blocked(p->x - s * d, p->y + up, p->z - c * d, 1)) d -= 1; p->cd += (d - p->cd) * (d < p->cd ? .5f : .08f); p->up += (up - p->up) * .08f; p->tl += ((sw ? -.02f + clampf(p->vy, -30, 30) * .006f : gl ? -.3f : -.2f) - p->tl) * .08f; return (Cam){p->x - s * p->cd, p->y + p->up, p->z - c * p->cd, p->cam, p->tl, p->bank * (sw ? -.2f : -.12f)}; }
 static Cam jet_cam(void) { float s = sinf(g.cam), c = cosf(g.cam), l = lowness(g.y), up = 10 - l * 4.6f, d = 27 - l * 3; while (d > 7 && inside(g.x - s * d, g.y + up, g.z - c * d, 1.5f)) d -= 2; g.cd += (d - g.cd) * (d < g.cd ? .6f : .08f); return (Cam){g.x - s * g.cd, maxf(3, g.y + up), g.z - c * g.cd, g.cam, -.18f + l * .15f + g.pitch * .35f, g.roll * -.16f}; }
 Cam game_view(void) {
     if (!g.live) return (Cam){40 + sinf(g.t * .1f) * 14, 128, 540 + g.t * 4, sinf(g.t * .05f) * .2f, -.1f, 0};

@@ -18,9 +18,12 @@ typedef struct { float x, y, z, yaw, pitch, roll; } Cam;
 typedef struct { float x, y, z, yaw; bool pad; } Spot;
 enum { J_FLY, J_COMING, J_PARKED };
 enum { P_GROUND, P_AIR, P_GLIDE, P_SWING };
-enum { POSE_IDLE, POSE_RUN, POSE_JUMP = 9, POSE_FALL, POSE_LAND, POSE_CALL, POSE_SWING, POSE_SWING2, POSE_GLIDE };
+enum { POSE_IDLE, POSE_RUN, POSE_JUMP = 9, POSE_FALL, POSE_LAND, POSE_CALL, POSE_RIG, POSE_GLIDE };
 typedef struct { int state; float x, y, z, yaw, roll, pitch, boost; bool gear; float t, a, b, c, top; float fx, fy, fz; Spot to; } Jet;
-typedef struct { bool on; int state, pose; float x, y, z, vx, vy, vz, yaw, cam, ph, bank, coy, land, call, wet, cd, up, tl, gs, sink; float sx, sy, sz; int ride, said; float sayt; const char *say; float ax, ay, az, vx_, vz_, len, want, line, again, miss, hung; int side, swings; } Pilot;      // a: where the line holds. v_: the pivot he turns about
+typedef struct { bool on; int state, pose; float x, y, z, vx, vy, vz, yaw, cam, ph, bank, coy, land, call, wet, cd, up, tl, gs, sink; float sx, sy, sz; int ride, said; float sayt; const char *say; float ax, ay, az, vx_, vz_, len, want, line, again, miss, hung; int side, swings, rig; bool xwall; float bx, by, bz, ux, uy, uz, flip, up_; } Pilot;             // b: which way his body points, sprung; u: how fast that turns
+#define ROPE 10
+typedef struct { int state; float t; int n[ROPE][3], o[ROPE][3]; } Rope;                              // 0 none, 1 held, 2 let go and falling. Beads in 1/256 units
+extern Rope rope;      // a: where the line holds. v_: the pivot he turns about
 typedef struct { bool on; int8_t ave, dir; uint8_t type, lane; float z, v, wait; } Car;
 typedef struct { float x, z, yaw, near; int type, id, frame; } Person;
 #define N_CAR 26
@@ -40,7 +43,7 @@ typedef struct {
     bool has_way, autop, touch, street, boost, has_alt; float wx, wz; Cam eye; Jet jet; Pilot p; bool mute[6];
 } Game;
 extern Game g;
-extern volatile int32_t dbg[32];
+extern volatile int32_t dbg[48];
 
 static inline float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 static inline float wrapf(float a) { while (a > PI_F) a -= 2 * PI_F; while (a < -PI_F) a += 2 * PI_F; return a; }
@@ -66,6 +69,8 @@ bool light_red(int ave, int j);
 bool vent(int i, int j);
 float vent_lift(float x, float y, float z);
 const char *chatter(const Person *p);
+// play.c
+void pilot_hand(float *h, float *mid);
 // render.c
 void render_init(void);
 void scene(const Cam *cam, float t);
@@ -76,7 +81,7 @@ void set_tint(int i);
 void top_text(int x, int y, const char *s, bool plate);
 void top_plate(void);
 void top_rain(float amount, float t);
-extern int st_polys, st_verts;
+extern int st_polys, st_verts, detail;
 // play.c
 void game_init(void);
 void game_step(float dt, uint32_t held, uint32_t down);
@@ -108,6 +113,7 @@ void ui_touch(int x, int y, bool first);
 void music_init(void);
 void sfx(int kind);
 void music_pump(void);
+void music_start(void);                                         // once everything is loaded
 void music_world(void);
 void music_mute(int layer, bool m);
 void music_reseed(void);

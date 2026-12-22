@@ -1,10 +1,10 @@
 #include "game.h"
-volatile int32_t dbg[32] __attribute__((aligned(32)));             // read by the emulator test harness
+volatile int32_t dbg[48] __attribute__((aligned(32)));             // read by the emulator test harness
 static volatile uint32_t frames; static void vbl(void) { frames++; }
 static inline uint32_t ticks(void) { return cpuGetTiming(); }
 int main(void) {
     irqSet(IRQ_VBLANK, vbl); irqEnable(IRQ_VBLANK); DC_FlushAll();
-    render_init(); ui_init(); game_init(); set_tint(0); music_init(); save_init(); cpuStartTiming(0);
+    render_init(); ui_init(); game_init(); set_tint(0); music_init(); save_init(); music_start(); cpuStartTiming(0);
     uint32_t last = frames, first = ticks(); (void)first;
     while (1) {
         while (frames - last < 2) swiWaitForVBlank();
@@ -19,6 +19,10 @@ int main(void) {
         while (frames == last) swiWaitForVBlank();                 // the capture needs one full refresh
         uint32_t f = ticks(); ink_pass(); top_rain(g.o.rain, g.t); if (!g.live) top_plate(); else if (g.p.on) top_text(10, 178, tip(), true);
         music_pump(); uint32_t k = ticks();
+        { static int easy; if (d > 2) { detail -= 450; if (detail < 2600) detail = 2600; easy = 0; } else if (++easy > 45 && detail < 5500) { detail += 100; easy = 30; } }      // slow machine: draw less, then feel the way back
+#ifdef PROBE
+        dbg[39] = detail; if (dbg[40]) { uint32_t w = ticks(); while ((int)(ticks() - w) < dbg[40]); }
+#endif
         dbg[0] = d; dbg[1] = b - a; dbg[2] = e - b; dbg[3] = k - f; dbg[4] = i - h; dbg[5] = st_polys; dbg[6] = st_verts; dbg[7]++; dbg[8] = (int)g.x; dbg[9] = (int)g.y; dbg[10] = (int)g.z; dbg[11] = g.jet.state; dbg[12] = g.p.on ? g.p.state : -1; if (d > 2) dbg[13]++; if (st_verts > dbg[14]) dbg[14] = st_verts; if ((int32_t)(e - b) > dbg[15]) dbg[15] = e - b; dbg[16] = (int)g.p.x; dbg[17] = (int)g.p.y; dbg[18] = (int)g.p.z; 
 #ifdef PROBE                                                       // frames spent inside a parked jet
         if (g.p.on && g.jet.state == J_PARKED) { float S = sinf(g.jet.yaw), C = cosf(g.jet.yaw), dx = g.p.x - g.jet.x, dz = g.p.z - g.jet.z, lx = fabsf(dx * C - dz * S), lz = dx * S + dz * C; dbg[21]++; if (lx < 10.4f && lz > -6.1f && lz < 7.5f - .65f * lx && fabsf(g.jet.y - 1.7f - g.p.y) < 2) dbg[22]++; }

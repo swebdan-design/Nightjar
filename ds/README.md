@@ -32,7 +32,9 @@ The pages (flight, synth, melody, album, mixer, city) sit on the touch screen wh
 
 ## Swinging
 
-Hold R in the air, or on the ground to jump into it. The line only holds on a straight wall it can really reach, ahead of him and above. Hold the D-pad forward for speed, left or right to turn and to choose a side. Keep R held and he lets go at the top of each arc and throws the next line. Nothing to hold above the rooftops: glide down first.
+Hold R in the air, or on the ground to jump into it. The line only holds on a straight wall it can really reach, ahead of him and above. Hold the D-pad forward for speed, left or right to turn and to choose a side. Keep R held and he lets go at the top of each arc and throws the next line. Let go on the way up and he launches into a somersault. Nothing to hold above the rooftops: glide down first.
+
+The line is a simulated rope of ten beads: it curls on the way out, bows behind him, pulls straight at the bottom of the arc and falls away when he lets go. He falls freely until it bites. His body hangs from it on a spring and takes six shapes along the arc.
 
 ## Music pages
 
@@ -53,6 +55,7 @@ People part around the pilot, talk, wave when he glides over and hold umbrellas 
 - `arm9/city.c` generates the same street plan as the concept, from the same hash, with more flat-roofed towers to land on.
 - `arm9/play.c` holds flight, landing and the pilot. `arm9/ui.c` draws the touch screen.
 - `arm9/street.c` runs traffic and crowds; `arm9/album.c` holds the songs and saving.
+- The music runs from its own timer interrupt, so a slow picture cannot interrupt it. When pictures run late, distant detail is reduced until they catch up.
 - `arm7/main.c` copies channel settings to the sound chip.
 
 ## Music

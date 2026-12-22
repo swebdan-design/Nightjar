@@ -124,7 +124,8 @@ CXXFLAGS	:= $(WARNFLAGS) $(INCLUDEFLAGS) $(DEFINES) \
 		   -fno-exceptions -fno-rtti \
 		   -specs=$(SPECS) $(CXXFLAGS)
 
-LDFLAGS		:= $(ARCH) $(LIBDIRSFLAGS) -Wl,-Map,$(MAP) $(DEFINES) \
+# The music runs inside a timer interrupt and needs more stack there than the usual 2 KB
+LDFLAGS		:= -Wl,--defsym=__irq_user_stack_size=6144 $(ARCH) $(LIBDIRSFLAGS) -Wl,-Map,$(MAP) $(DEFINES) \
 		   -Wl,--start-group $(LIBS) -Wl,--end-group -specs=$(SPECS) \
 		   $(LDFLAGS)
 

@@ -8,7 +8,8 @@ static int ox, oz;                                                // whole-unit 
 static int camx, camy, camz;                                     // 1/32
 static int fogfar, near_id, far_id;
 
-#define VMAX 5500
+int detail = 5500;                                                // vertices a frame may use. main.c lowers it when frames run long
+#define VMAX detail
 
 // ---------------------------------------------------------------- set-up
 #define PAL16_N (16 * 3 * 2)
@@ -165,14 +166,18 @@ static void jet(float x, float y, float z, float yaw, float pitch, float roll, f
 static void pilot(const Cam *c) {
     const Pilot *p = &g.p; int d = ((int)((p->yaw - c->yaw) / (2 * PI_F) * 8 + 800.5f)) & 7, w = 64 * 32 / MAN_K, h = 64 * 32 / MAN_K; poly_id(57, 31);
     if (p->pose == POSE_GLIDE) { int b = (int)(p->bank * 3 + 10.5f) - 10; if (b < -2) b = -2; if (b > 2) b = 2; int side = d == 7 || d == 6 || d == 5 ? 0 : d == 0 ? 1 : 2; tex2(S_GLIDE + ((b + 2) * 3 + side) * 2048, 4, 3); bill(U(p->x), U(p->y) - h / 2 + 24, U(p->z), w * 2, h, 128, 64); }
+    else if (p->pose == POSE_RIG) {                                 // turned with his body, and mirrored so the hand on the line is the near one
+        float h_[3], m[3]; pilot_hand(h_, m); bool sw = p->state == P_SWING; float side = sw ? (p->bx * rx + p->bz * rz) / 4096 : clampf(p->bank * .5f, -.5f, .5f), up = sw ? p->by : 1, L = sqrtf(side * side + up * up); if (L < .05f) L = 1; int sn = (int)(side / L * 4096), cn = (int)(up / L * 4096), r = w / 2, mx = U(m[0]), my = U(m[1]), mz = U(m[2]); bool flip = p->side < 0; int s3 = d == 0 || d == 4 ? 1 : d > 4 ? 0 : 2; if (flip) s3 = 2 - s3;
+        tex2(S_RIG + (p->rig * 3 + s3) * 1024, 3, 3); static const int8_t q[4][2] = {{-1, -1}, {-1, 1}, {1, 1}, {1, -1}}; for (int i = 0; i < 4; i++) { int a = q[i][0] * r, b = q[i][1] * r, X = (a * cn + b * sn) >> 12, Y = (b * cn - a * sn) >> 12; T((q[i][0] > 0) != flip ? 1024 : 0, q[i][1] > 0 ? 0 : 1024); V(mx + (rx * X >> 12), my + Y, mz + (rz * X >> 12)); } COUNT(1); }
     else { int fr = p->pose == POSE_RUN ? 1 + ((int)(p->ph * 8) & 7) : p->pose; tex2(S_MAN + (fr * 8 + d) * 1024, 3, 3); bill(U(p->x), U(p->y) - 6, U(p->z), w, h, 64, 64); }
 }
 
 // the line, from his hand to the wall: a white cord with an ink edge, the same thickness on screen all the way
+static void strand(const int *a, const int *b, int thick) { int v[4][3]; for (int e = 0; e < 2; e++) { const int *q = e ? b : a; int f = (int)(((int64_t)(q[0] - camx) * fx + (int64_t)(q[2] - camz) * fz) >> 12), w = f < 64 ? 1 : 1 + f / thick, dx = b[0] - a[0], dz = b[2] - a[2]; bool flat = abs((int)(((int64_t)dx * rx + (int64_t)dz * rz) >> 12)) > abs(b[1] - a[1]); int ex = flat ? 0 : rx * w >> 12, ez = flat ? 0 : rz * w >> 12, ey = flat ? w : w / 2; for (int k = 0; k < 2; k++) { int n = k ? 1 : -1, *o = v[e * 2 + (k ^ e)]; o[0] = q[0] + ex * n; o[1] = q[1] - ey * n; o[2] = q[2] + ez * n; } } for (int k = 0; k < 4; k++) V(v[k][0], v[k][1], v[k][2]); COUNT(1); }
 static void cord(const Pilot *p) {
-    float s_ = sinf(p->yaw), c_ = cosf(p->yaw), hx = p->x + c_ * .34f, hy = p->y + 2.85f, hz = p->z - s_ * .34f, k = p->line; int X[7], Y[7], Z[7]; for (int i = 0; i < 7; i++) { float t_ = i / 6.0f * k, sag = (1 - k) * sinf(i * 1.9f) * 1.6f; X[i] = U(hx + (p->ax - hx) * t_); Y[i] = U(hy + (p->ay - hy) * t_ + sag); Z[i] = U(hz + (p->az - hz) * t_); }
-    poly_id(48, 31); notex(255); for (int i = 0; i < 6; i++) { int x[4], y[4], z[4]; for (int e = 0; e < 2; e++) { int j = i + e, f = (int)(((int64_t)(X[j] - camx) * fx + (int64_t)(Z[j] - camz) * fz) >> 12), w = f < 64 ? 1 : 1 + f / 112; int ex = rx * w >> 12, ez = rz * w >> 12; x[e * 2] = X[j] - ex; x[e * 2 + 1] = X[j] + ex; y[e * 2] = Y[j] + w / 2; y[e * 2 + 1] = Y[j] - w / 2; z[e * 2] = Z[j] - ez; z[e * 2 + 1] = Z[j] + ez; } V(x[0], y[0], z[0]); V(x[1], y[1], z[1]); V(x[3], y[3], z[3]); V(x[2], y[2], z[2]); COUNT(1); }
-    if (k >= 1) { poly_id(49, 31); block(X[6], Y[6] - 14, Z[6], 28, 28, 255); }                             // the hold on the wall
+    int n[ROPE][3]; for (int i = 0; i < ROPE; i++) for (int k = 0; k < 3; k++) n[i][k] = rope.n[i][k] >> 3; if (rope.state == 1) { float h[3], m[3]; pilot_hand(h, m); for (int k = 0; k < 3; k++) n[0][k] = U(h[k]); }
+    poly_id(48, 31); notex(255); int thick = rope.state == 2 ? 150 : 118; for (int i = 0; i < ROPE - 1; i++) strand(n[i], n[i + 1], thick);
+    if (rope.state == 2 || p->line >= 1) { const int *e = n[ROPE - 1], *q = n[ROPE - 2]; int m[3]; for (int k = 0; k < 3; k++) m[k] = e[k] + (q[k] - e[k]) / 3; static const int8_t fan[4][2] = {{26, 20}, {-24, 26}, {30, -16}, {-28, -20}}; for (int i = 0; i < 4; i++) { int t[3] = {e[0] + (p->xwall ? 0 : fan[i][0]), e[1] + fan[i][1], e[2] + (p->xwall ? fan[i][0] : 0)}; strand(m, t, 190); } }       // it splits into strands where it grips the wall
 }
 static void folk_quad(int x, int y, int z, int w, int h, int tu, int tv, bool flip) { int dx = rx * w >> 13, dz = rz * w >> 13, a = flip ? tu * 16 : 0, b = tu * 16 - a; T(a, tv * 16); V(x - dx, y, z - dz); T(a, 0); V(x - dx, y + h, z - dz); T(b, 0); V(x + dx, y + h, z + dz); T(b, tv * 16); V(x + dx, y, z + dz); COUNT(1); }
 static void person(const Person *p, const Cam *c) {
@@ -260,6 +265,6 @@ full:
         // steam, see-through
         for (int i = cx; i <= cx + 1; i++) for (int j = cz - 1; j <= cz + 3; j++) if (i > -7 && i < 7 && H16(i, j, 41) < FR(.45) && see(i * A + U(9), j * S + 128, 64) >= 0) for (int k = 0; k < 4; k++) { float a = t * .35f + k * .25f; a -= fl(a); poly_id(40 + k, 1 + (int)(12 * (1 - a))); block(i * A + U(9 + sinf(k * 2.4f + t) * a * 2.5f), U(.5f + a * 13), j * S + 128, U(1.5f + a * 4.5f), U(1.4f + a * 2.6f), 255); }
     }
-    if (g.live) { const Jet *j = &g.jet; bool out = j->state != J_FLY; jet(out ? j->x : g.x, out ? j->y : g.y, out ? j->z : g.z, out ? j->yaw : g.yaw, out ? j->pitch : g.pitch, out ? j->roll : g.roll, out ? j->boost : g.boost, j->state == J_PARKED, out && j->gear); if (g.p.on) { if (g.p.state == P_SWING) cord(&g.p); pilot(c); } }
+    if (g.live) { const Jet *j = &g.jet; bool out = j->state != J_FLY; jet(out ? j->x : g.x, out ? j->y : g.y, out ? j->z : g.z, out ? j->yaw : g.yaw, out ? j->pitch : g.pitch, out ? j->roll : g.roll, out ? j->boost : g.boost, j->state == J_PARKED, out && j->gear); if (g.p.on) { if (rope.state) cord(&g.p); pilot(c); } }
     GFX_FLUSH = GL_WBUFFERING;
 }
