@@ -1,0 +1,24 @@
+#include "game.h"
+volatile int32_t dbg[32] __attribute__((aligned(32)));             // read by the emulator test harness
+static volatile uint32_t frames; static void vbl(void) { frames++; }
+static inline uint32_t ticks(void) { return cpuGetTiming(); }
+int main(void) {
+    irqSet(IRQ_VBLANK, vbl); irqEnable(IRQ_VBLANK); DC_FlushAll();
+    render_init(); ui_init(); game_init(); set_tint(0); music_init(); cpuStartTiming(0);
+    uint32_t last = frames, first = ticks(); (void)first;
+    while (1) {
+        while (frames - last < 2) swiWaitForVBlank();
+        uint32_t d = frames - last; last = frames; top_flip(); capture_on(); uint32_t a = ticks();
+        scanKeys(); uint32_t held = keysHeld(), dn = keysDown(); if (held & KEY_TOUCH) { touchPosition t; touchRead(&t); ui_touch(t.px, t.py, dn & KEY_TOUCH); } else g.touch = false;
+#ifdef PROBE                                                       // emulator tests only: jump to a place
+        if (dbg[24]) { extern void probe(int, float, float, float, float); probe(dbg[24], dbg[25], dbg[26], dbg[27], dbg[28] / 1000.0f); dbg[24] = 0; }
+#endif
+        game_step((d > 6 ? 6 : d) / 60.0f, held & ~KEY_TOUCH, dn); music_world(); Cam c = game_view(); uint32_t b = ticks(); music_pump();
+        scene(&c, g.t); uint32_t e = ticks(); music_pump(); if (frames == last) { while (GFX_STATUS & BIT(27)) if (GFX_VERTEX_RAM_USAGE) break; dbg[19] = GFX_VERTEX_RAM_USAGE; dbg[20] = GFX_POLYGON_RAM_USAGE; }
+        uint32_t h = ticks(); ui_draw(); music_pump(); uint32_t i = ticks();
+        while (frames == last) swiWaitForVBlank();                 // the capture needs one full refresh
+        uint32_t f = ticks(); ink_pass(); top_rain(g.o.rain, g.t); if (g.screen == SC_MENU) top_plate(); else if (g.screen == SC_FLY && g.p.on) top_text(10, 178, tip(), true);
+        music_pump(); uint32_t k = ticks();
+        dbg[0] = d; dbg[1] = b - a; dbg[2] = e - b; dbg[3] = k - f; dbg[4] = i - h; dbg[5] = st_polys; dbg[6] = st_verts; dbg[7]++; dbg[8] = (int)g.x; dbg[9] = (int)g.y; dbg[10] = (int)g.z; dbg[11] = g.jet.state; dbg[12] = g.p.on ? g.p.state : -1; if (d > 2) dbg[13]++; if (st_verts > dbg[14]) dbg[14] = st_verts; if ((int32_t)(e - b) > dbg[15]) dbg[15] = e - b; dbg[16] = (int)g.p.x; dbg[17] = (int)g.p.y; dbg[18] = (int)g.p.z; DC_FlushRange((void *)dbg, sizeof dbg);
+    }
+}

@@ -1,0 +1,84 @@
+// Lower screen. Drawn in greys one 48-line band per game frame, then turned to ink like the picture above.
+#include "game.h"
+#include <stdio.h>
+#include <string.h>
+#define TILES ((volatile uint32_t *)0x06200800)
+#define MAP ((volatile uint16_t *)0x06200000)
+static uint8_t buf[48][256] __attribute__((aligned(4)));
+static int y0_, band; static Game s; static bool on_[6]; static int lev[6]; static int last_screen = -1;
+enum { CREAM = 255, HOT = 180, DIM = 255, MID = 130, DEEP = 10, BG = 0 };
+
+void ui_init(void) {
+    videoSetModeSub(MODE_0_2D | DISPLAY_BG0_ACTIVE); vramSetBankH(VRAM_H_SUB_BG); REG_BG0CNT_SUB = BG_32x32 | BG_COLOR_16 | BG_MAP_BASE(0) | BG_TILE_BASE(0);
+    for (int i = 0; i < 768; i++) MAP[i] = i + 64; for (int i = 768; i < 1024; i++) MAP[i] = 64;         // tiles start 2 KB in
+    static const uint16_t t[][2] = {{RGB15(3, 3, 3), RGB15(28, 27, 25)}, {RGB15(4, 1, 1), RGB15(31, 19, 9)}, {RGB15(1, 2, 7), RGB15(22, 28, 31)}, {RGB15(1, 4, 3), RGB15(20, 30, 22)}, {RGB15(28, 27, 25), RGB15(3, 3, 3)}};
+    for (int i = 0; i < 5; i++) { BG_PALETTE_SUB[(i + 1) * 16 + 1] = t[i][0]; BG_PALETTE_SUB[(i + 1) * 16 + 2] = t[i][1]; }
+}
+static inline void put(int x, int y, int c) { y -= y0_; if ((unsigned)y < 48 && (unsigned)x < 256) buf[y][x] = c; }
+static void rect(int x, int y, int w, int h, int c) { int a = y - y0_, b = a + h; if (a < 0) a = 0; if (b > 48) b = 48; if (x < 0) w += x, x = 0; if (x + w > 256) w = 256 - x; if (w > 0) for (; a < b; a++) memset(&buf[a][x], c, w); }
+static void line(int x0, int y0, int x1, int y1, int c) { if (y0 == y1) { rect(x0 < x1 ? x0 : x1, y0, abs(x1 - x0) + 1, 1, c); return; } int n = abs(x1 - x0) > abs(y1 - y0) ? abs(x1 - x0) : abs(y1 - y0); for (int i = 0; i <= n; i++) put(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, c); }
+static int glyph(int c) { if (c >= 'a' && c <= 'z') c -= 32; return c < 32 || c > 127 ? 0 : c - 32; }
+static int width(const char *t) { return (int)strlen(t) * 6 - 1; }
+static void text(const char *t, int x, int y, int c, int al) { if (y + 7 < y0_ || y >= y0_ + 48) return; x -= width(t) * al / 2; for (; *t; t++, x += 6) for (int i = 0; i < 5; i++) for (int j = 0, b = font[glyph(*t)][i]; j < 7; j++) if (b >> j & 1) put(x + i, y + j, c); }
+static void big(const char *t, int x, int y) { static const uint8_t sharp[5] = {20, 127, 20, 127, 20}; for (; *t; t++, x += 18) for (int i = 0; i < 5; i++) for (int j = 0, b = *t == '#' ? sharp[i] : font[glyph(*t)][i]; j < 7; j++) if (b >> j & 1) rect(x + i * 3, y + j * 3, 3, 3, CREAM); }
+static void num(int v, int x, int y) { char t[12]; snprintf(t, sizeof t, "%d", v); text(t, x, y, CREAM, 1); }
+static void panel(int x, int y, int w, int h, int bg, int a, int b) {
+    if (y > y0_ + 48 || y + h < y0_) return; rect(x + 3, y, w - 6, h, bg); rect(x, y + 3, w, h - 6, bg);
+    for (int q = 0; q < 2; q++) { int k = q * 3, c = q ? b : a, X = x + k, Y = y + k, W = w - 2 * k, H = h - 2 * k, R = X + W - 1, B = Y + H - 1; line(X + 3, Y, R - 3, Y, c); line(X + 3, B, R - 3, B, c); rect(X, Y + 3, 1, H - 6, c); rect(R, Y + 3, 1, H - 6, c);
+        for (int e = 0; e < 4; e++) { int p = e & 1 ? R : X, r = e & 2 ? B : Y, m = e & 1 ? -1 : 1, n = e & 2 ? -1 : 1; rect(p + 3 * m, n > 0 ? r : r - 3, 1, 4, c); rect(m > 0 ? p : p - 3, r + 3 * n, 4, 1, c); } }
+}
+static void ribbon(void) { int y = 166; panel(6, y, 244, 22, DEEP, CREAM, MID); for (int i = 0; i < 25; i++) rect(12 + i * 48 / 5, y + 5, 1, i % 6 ? 5 : 12, MID); int w = (int)(116 * s.swell), x = 128 + (int)(s.bend * 56); rect(128 - w, y + 12, w * 2, 4, HOT); rect(x - 3, y + 3, 7, 16, CREAM); if (!s.touch) { rect(12, y + 7, 40, 9, DEEP); text("Ribbon", 14, y + 8, DIM, 0); } }
+
+static void menu(void) { static const char *const t[] = {"Fly", "Score", "Tune the city"}; for (int i = 0; i < 3; i++) { bool on = i == s.sel; panel(44, 26 + i * 42, 168, 34, on ? CREAM : BG, CREAM, on ? HOT : MID); text(t[i], 128, 40 + i * 42, on ? BG : DIM, 1); } text("Touch or press A", 128, 170, CREAM, 1); }
+
+static void fly(void) {
+    bool foot = s.p.on; float X = foot ? s.p.x : s.x, Z = foot ? s.p.z : s.z, yaw = foot ? s.p.yaw : s.yaw, alt = foot ? (s.p.y > 0 ? s.p.y : 0) : s.y; int M = (int)((foot ? .42f : s.M) * 256), x = U(X), z = U(Z), h = U(alt - 8);
+    panel(56, 6, 144, 128, DEEP, CREAM, MID);
+#define PX(v) (128 + (((v) - x) * M >> 13))
+#define PY(v) (70 - (((v) - z) * M >> 13))
+#define CUT(a, b, c, d, col) do { int X0 = a, Y0 = b, X1 = c, Y1 = d; if (X0 < 61) X0 = 61; if (X1 > 196) X1 = 196; if (Y0 < 11) Y0 = 11; if (Y1 > 130) Y1 = 130; if (X1 > X0) rect(X0, Y0, X1 - X0, Y1 - Y0, col); } while (0)
+    int bx = fl(X / AVE), bz = fl(Z / ST), rx = 68 * 256 / (M * AVE) + 1, rz = 60 * 256 / (M * ST) + 1;
+    if (y0_ < 131) for (int j = -rz; j <= rz; j++) { int Z0 = PY(U((bz + j) * ST + ST)), Z1 = PY(U((bz + j) * ST)); if (Z1 < y0_ || Z0 >= y0_ + 48) continue; for (int i = -rx; i <= rx; i++) { int q = zone(bx + i, bz + j); if (q == Z_RIVER || q == Z_PARK) { CUT(PX(U((bx + i) * AVE)), Z0, PX(U((bx + i + 1) * AVE)), Z1, q == Z_RIVER ? 60 : 140); continue; } Cell *c = cell(bx + i, bz + j); for (int k = 0; k < c->n; k++) { Bld *b = &c->b[k]; CUT(PX(b->x - b->w), PY(b->z + b->d), PX(b->x + b->w), PY(b->z - b->d), b->h > h ? HOT : 64 + (b->h * 26 >> 10)); } } }
+    { float cx, cz, hw; for (int e = -1; e < 2; e += 2) { deck_near(e * 900, Z, &cx, &cz, &hw); int y = PY(U(cz)); CUT(PX(U(cx - 200)), y - 1, PX(U(cx + 200)), y + 1, CREAM); } }
+    if (s.has_way && !foot) { int X1 = PX(U(s.wx)), Y1 = PY(U(s.wz)); X1 = X1 < 66 ? 66 : X1 > 190 ? 190 : X1; Y1 = Y1 < 16 ? 16 : Y1 > 125 ? 125 : Y1; line(X1 - 5, Y1, X1, Y1 - 5, CREAM); line(X1, Y1 - 5, X1 + 5, Y1, CREAM); line(X1 + 5, Y1, X1, Y1 + 5, CREAM); line(X1, Y1 + 5, X1 - 5, Y1, CREAM); }
+    int c = (int)(cosf(yaw) * 256), n = (int)(sinf(yaw) * 256);
+#define RX(a, b) (128 + (((a) * c + (b) * n) >> 8))
+#define RY(a, b) (70 + (((a) * n - (b) * c) >> 8))
+    for (int p = 0; p < 2; p++) for (int i = 0; i <= 5; i++) line(RX(0, 7) + p, RY(0, 7), RX(-5 + i, -5 + i * 3 / 5) + p, RY(-5 + i, -5 + i * 3 / 5), CREAM), line(RX(0, 7) + p, RY(0, 7), RX(5 - i, -5 + i * 3 / 5) + p, RY(5 - i, -5 + i * 3 / 5), CREAM);
+    if (foot) { int X1 = PX(U(s.jet.x)), Y1 = PY(U(s.jet.z)); X1 = X1 < 68 ? 68 : X1 > 188 ? 188 : X1; Y1 = Y1 < 16 ? 16 : Y1 > 125 ? 125 : Y1; static const uint8_t bat[7] = {0x01, 0x07, 0x7F, 0x3F, 0x1F, 0x0B, 0x01}; for (int v = 0; v < 7; v++) for (int u = -6; u <= 6; u++) if (bat[v] >> abs(u) & 1) put(X1 + u, Y1 + v - 3, CREAM); }
+    bool busy = hint_busy(); const char *t = hint(); panel(56, 138, 144, 24, busy ? BG : CREAM, CREAM, busy ? MID : CREAM); text(t, 128, 147, busy ? CREAM : BG, 1);
+    int fill = (int)(clampf(alt / 220, 0, 1) * 118); for (int j = 0; j < 118; j++) { int y = 134 - j; if (y < y0_ || y >= y0_ + 48) continue; int w = j < 60 ? 14 : j < 88 ? 10 : j < 104 ? 6 : 1; rect(28 - w, y, w * 2 + 1, 1, j < fill ? HOT : DEEP); if (j < fill) for (int i = -w; i <= w; i++) if (!(i & 3)) put(28 + i, y, MID); put(28 - w, y, CREAM); put(28 + w, y, CREAM); }
+    rect(13, 135, 31, 2, s.street ? CREAM : MID); text(s.street && !foot ? "Street" : "Alt", 28, 140, CREAM, 1); num((int)(alt + .5f), 28, 150);
+    panel(216, 14, 24, 120, DEEP, CREAM, MID); for (int i = 0; i < 9; i++) rect(222, 24 + i * 12, 12, 1, MID); int ty = 118 - (int)(s.throttle * 94); rect(212, ty, 32, 9, CREAM); rect(212, ty + 4, 32, 1, BG); text("Speed", 228, 140, DIM, 1); num((int)(foot ? hypotf(s.p.vx, s.p.vz) : s.speed * 2.2f), 228, 150); ribbon();
+}
+static void score(void) {
+    static const char *const L_[] = {"Drone", "Brass", "Bass", "Drum", "Lead", "Air"}; panel(6, 6, 244, 40, BG, CREAM, MID); big(music_chord(), 18, 15); text(music_section(), 238, 14, HOT, 2);
+    for (int i = 0; i < 6; i++) { int x = 14 + i * 39; panel(x, 54, 34, 92, BG, on_[i] ? CREAM : MID, MID); for (int j = 0; j < 16; j++) rect(x + 7, 136 - j * 5, 20, 3, on_[i] && j < lev[i] ? j > 11 ? CREAM : HOT : DEEP); text(L_[i], x + 17, 151, on_[i] ? CREAM : MID, 1); } ribbon();
+}
+static const struct { const char *n; float a, b; } SL[] = {{"Height", .5f, 1.6f}, {"Density", .35f, 1}, {"Fog", 0, 1}, {"Rain", 0, 1}};
+static float *slider(Opts *o, int i) { return i == 0 ? &o->height : i == 1 ? &o->density : i == 2 ? &o->fog : &o->rain; }
+static void tune(void) {
+    static const char *const nm[] = {"Paper", "Amber", "Frost", "Mint", "Daylight"}; text("Ink", 10, 8, DIM, 0); text(nm[s.tint], 246, 8, CREAM, 2);
+    for (int i = 0; i < 5; i++) { int x = 8 + i * 48; rect(x, 24, 40, 40, 100); for (int j = 0; j < 10; j++) { int h = 10 + (H16(j, i, 3) * 14 >> 16); rect(x + j * 4, 64 - h, 4, h, 0); if (h > 16) rect(x + j * 4 + 1, 67 - h, 2, 1, 255); } for (int v = -5; v <= 5; v++) for (int u = -5; u <= 5; u++) if (u * u + v * v < 30) put(x + 14 + u, 34 + v, 255); if (i == s.tint) { rect(x, 24, 40, 2, 255); rect(x, 62, 40, 2, 255); rect(x, 24, 2, 40, 255); rect(x + 38, 24, 2, 40, 255); } }
+    for (int i = 0; i < 4; i++) { int y = 82 + i * 27; int v = (int)((*slider(&s.o, i) - SL[i].a) / (SL[i].b - SL[i].a) * 161); text(SL[i].n, 10, y, CREAM, 0); for (int j = 0; j < 24; j++) { int h = 3 + j / 2; rect(78 + j * 7, y + 9 - h, 5, h, j * 7 <= v ? CREAM : MID); } rect(78 + v, y - 6, 5, 18, CREAM); rect(77 + v, y - 6, 1, 18, 0); rect(83 + v, y - 6, 1, 18, 0); }
+}
+ITCM_CODE __attribute__((target("arm"), noinline, optimize("O3"))) static void blit(int top) {
+    static const uint8_t bayer[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
+    for (int y = 0; y < 48; y++) { const uint8_t *t = &bayer[(y & 3) * 4], *p = buf[y]; volatile uint32_t *d = TILES + ((top + y) >> 3) * 256 + (y & 7);
+        for (int x = 0; x < 32; x++, p += 8, d += 8) { uint32_t w0 = ((const uint32_t *)p)[0], w1 = ((const uint32_t *)p)[1]; if (!(w0 | w1)) { *d = 0x11111111; continue; } if ((w0 & w1) == 0xFFFFFFFF) { *d = 0x22222222; continue; }
+            uint32_t w = 0; for (int i = 0; i < 8; i++) { int l = p[i], k = l < 34 ? 0 : l < 70 ? 2 : l < 112 ? 4 : l < 150 ? 8 : l < 190 ? 12 : l < 237 ? 14 : 16; w |= (t[i & 3] < k ? 2u : 1u) << (i * 4); } *d = w; } }
+}
+void ui_draw(void) {
+    if (g.screen != last_screen) { last_screen = g.screen; band = 0; for (int i = 0; i < 25; i++) for (int y = 3; y < 8; y++) { int x = 1 + i / 5 * 6 + i % 5, t = y * 32 + x; MAP[t] = (t + 64) | (g.screen == SC_TUNE ? (i / 5 + 1) << 12 : 0); } }
+    if (!band) { s = g; for (int i = 0; i < 6; i++) { on_[i] = !g.mute[i]; lev[i] = music_level(i); } }
+    y0_ = band * 48; memset(buf, BG, sizeof buf); s.touch = g.touch; s.bend = g.bend; s.swell = g.swell;
+    if (s.screen == SC_FLY) fly(); else if (s.screen == SC_MENU) menu(); else if (s.screen == SC_SCORE) score(); else tune();
+    blit(y0_); band = (band + 1) & 3;
+}
+void ui_touch(int x, int y, bool first) {
+    if ((g.screen == SC_FLY || g.screen == SC_SCORE) && (first ? y > 164 : g.touch)) { g.touch = true; g.bend = clampf((x - 128) / 112.0f, -1, 1) * 2; g.swell = clampf(g.swell + .03f, 0, 1); }
+    else if (g.screen == SC_FLY) { if (y > 136 && y < 164 && x > 56 && x < 200) { if (first) pilot_button(); } else if (g.jet.state != J_FLY) return; else if (x < 54 && y < 150) { g.autop = false; float h = (134 - y) / 118.0f * 220; if (h < 26) go_street(true); else { g.street = false; g.has_alt = true; g.altT = h > 210 ? 210 : h; } } else if (x > 204 && y < 142) g.throttle = clampf((122 - y) / 94.0f, 0, 1); else if (first && x > 58 && x < 198 && y > 8 && y < 132) { g.has_way = true; g.autop = false; g.wx = g.x + (x - 128) / g.M; g.wz = g.z - (y - 70) / g.M; } }
+    else if (g.screen == SC_SCORE) { if (first && y > 50 && y < 162) { int i = (x - 11) / 39; if (x >= 11 && i < 6) { g.mute[i] = !g.mute[i]; music_mute(i, g.mute[i]); } } else if (first && y < 48) music_reseed(); }
+    else if (g.screen == SC_MENU) { static const uint8_t to[] = {SC_FLY, SC_SCORE, SC_TUNE}; if (first && y > 22 && y < 148) { g.sel = (y - 22) / 42; if (g.sel > 2) g.sel = 2; g.screen = to[g.sel]; } }
+    else if (y < 68) { if (first && y > 20 && x > 6) { int i = (x - 6) / 48; if (i > 4) i = 4; g.tint = i; set_tint(i); } } else { int i = (y - 72) / 27; if (i < 0) i = 0; if (i > 3) i = 3; *slider(&g.o, i) = SL[i].a + clampf((x - 80) / 161.0f, 0, 1) * (SL[i].b - SL[i].a); }
+}
