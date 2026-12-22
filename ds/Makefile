@@ -13,7 +13,7 @@ NAME		:= nightjar
 
 GAME_TITLE	:= Nightjar
 GAME_SUBTITLE	:= City at night
-GAME_AUTHOR	:= swebdan-design
+GAME_AUTHOR	:= Synth Centric
 GAME_ICON	?= $(BLOCKSDS)/sys/icon.gif
 
 # A compile_commands.json file is created if this is set to 1

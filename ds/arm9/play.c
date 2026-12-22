@@ -111,7 +111,7 @@ bool hint_busy(void) { return g.jet.state == J_COMING; }
 const char *tip(void) { Pilot *p = &g.p; return !p->on ? "" : p->wet > 0 ? "Fished out" : p->state == P_GLIDE ? "A: fold wings" : p->state == P_AIR ? "A: open wings" : "A: jump  B: sprint"; }
 
 void go_street(bool on) { g.street = on; g.has_alt = true; g.altT = on ? 8 : 100; g.idle = 0; }
-void game_init(void) { g = (Game){.screen = SC_MENU, .o = {1, .92f, .25f, .35f}, .z = 560, .y = 100, .speed = 40, .throttle = .4f, .autop = true, .has_alt = true, .altT = 100, .cd = 27, .M = .2f}; city_reset(); solids_reset(); }
+void game_init(void) { g = (Game){.screen = SC_MENU, .o = {1, .92f, .25f, .35f}, .z = 560, .y = 100, .speed = 40, .throttle = .4f, .autop = true, .has_alt = true, .altT = 100, .cd = 27, .M = .2f, .syn = {.mode = -1, .key = 2, .v = {{.5f, .5f, .5f, .7f}, {.5f, .5f, .5f, .7f}, {.5f, .5f, .5f, .7f}, {.333f, .55f, .62f, .85f}}}}; city_reset(); solids_reset(); }
 
 void game_step(float dt, uint32_t held, uint32_t dn) {
     static float tuned[2] = {1, .92f}; if (tuned[0] != g.o.height || tuned[1] != g.o.density) { tuned[0] = g.o.height; tuned[1] = g.o.density; city_reset(); solids_reset(); }
@@ -120,8 +120,13 @@ void game_step(float dt, uint32_t held, uint32_t dn) {
     else if (dn & KEY_X) { g.tint = (g.tint + 1) % 5; set_tint(g.tint); }
     else if ((dn & KEY_Y) && (g.screen == SC_FLY || g.screen == SC_MENU)) { g.screen = SC_FLY; pilot_button(); }
     else if (dn & KEY_SELECT) { if (g.jet.state == J_FLY) { g.screen = SC_FLY; g.autop = false; go_street(!g.street); } }
-    else if (g.screen == SC_MENU) { static const uint8_t to[] = {SC_FLY, SC_SCORE, SC_TUNE}; if (dn & KEY_UP) g.sel = (g.sel + 2) % 3; if (dn & KEY_DOWN) g.sel = (g.sel + 1) % 3; if (dn & KEY_A) { g.screen = to[g.sel]; return; } if (dn & KEY_B) { g.screen = SC_FLY; return; } }
+    else if (g.screen == SC_MENU) { if (dn & KEY_UP) g.sel = (g.sel + N_MENU - 1) % N_MENU; if (dn & KEY_DOWN) g.sel = (g.sel + 1) % N_MENU; if (dn & KEY_A) { g.screen = g.sel; return; } if (dn & KEY_B) { g.screen = SC_FLY; return; } }
     else if (g.screen != SC_FLY && (dn & KEY_B)) g.screen = SC_MENU;
+    else if (g.screen == SC_SYNTH) {
+        if (dn & (KEY_L | KEY_R)) g.tab = (g.tab + (dn & KEY_R ? 1 : 3)) & 3;
+        if (dn & KEY_UP) g.row = (g.row + 4) % 5; if (dn & KEY_DOWN) g.row = (g.row + 1) % 5; if (dn & KEY_A) music_try(g.tab);
+        if (!g.row) { if (dn & (KEY_LEFT | KEY_RIGHT)) synth_pick(-1, dn & KEY_RIGHT ? 1 : -1); } else if (held & (KEY_LEFT | KEY_RIGHT)) { float *v = &g.syn.v[g.tab][g.row - 1]; *v = clampf(*v + (held & KEY_RIGHT ? dt : -dt) * .6f, 0, 1); }
+    }
     if (g.screen != SC_FLY) return;
     if (g.p.on && (dn & KEY_A)) jump(&g.p); if (g.p.on && (dn & KEY_B)) fold(&g.p);
     int ix = !!(held & KEY_RIGHT) - !!(held & KEY_LEFT), iy = !!(held & KEY_DOWN) - !!(held & KEY_UP); float tx = ix, ty = iy;

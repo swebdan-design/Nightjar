@@ -21,9 +21,11 @@ enum { P_GROUND, P_AIR, P_GLIDE };
 enum { POSE_IDLE, POSE_RUN, POSE_JUMP = 9, POSE_FALL, POSE_LAND, POSE_CALL, POSE_GLIDE };
 typedef struct { int state; float x, y, z, yaw, roll, pitch, boost; bool gear; float t, a, b, c, top; float fx, fy, fz; Spot to; } Jet;
 typedef struct { bool on; int state, pose; float x, y, z, vx, vy, vz, yaw, cam, ph, bank, coy, land, call, wet, cd, up, tl, gs, sink; float sx, sy, sz; } Pilot;
-enum { SC_FLY, SC_SCORE, SC_TUNE, SC_MENU };
+enum { SC_FLY, SC_SCORE, SC_SYNTH, SC_TUNE, SC_MENU, N_MENU = SC_MENU };
+enum { TAB_PAD, TAB_LEAD, TAB_BASS, TAB_SONG };
+typedef struct { uint8_t sound[3]; int8_t key, mode; float v[4][4]; } Synth;         // sliders 0..1, by tab; key 0..11, mode -1 is automatic
 typedef struct {
-    int screen, sel, tint; Opts o; float x, y, z, yaw, pitch, roll, speed, throttle, t, cam, bend, swell, altT, idle, cd, M, mix;
+    int screen, sel, tint, tab, row; Synth syn; Opts o; float x, y, z, yaw, pitch, roll, speed, throttle, t, cam, bend, swell, altT, idle, cd, M, mix;
     bool has_way, autop, touch, street, boost, has_alt; float wx, wz; Cam eye; Jet jet; Pilot p; bool mute[6];
 } Game;
 extern Game g;
@@ -68,12 +70,14 @@ void go_street(bool on);
 void ui_init(void);
 void ui_draw(void);
 void ui_touch(int x, int y, bool first);
+void synth_pick(int i, int step);
 // music.c, or the private HUSH build
 void music_init(void);
 void music_pump(void);
 void music_world(void);
 void music_mute(int layer, bool m);
 void music_reseed(void);
+void music_try(int tab);                                        // sound one note
 int music_level(int layer);                                     // 0..16
 const char *music_chord(void);
 const char *music_section(void);

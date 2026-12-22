@@ -17,7 +17,7 @@ int main(void) {
         scene(&c, g.t); uint32_t e = ticks(); music_pump(); if (frames == last) { while (GFX_STATUS & BIT(27)) if (GFX_VERTEX_RAM_USAGE) break; dbg[19] = GFX_VERTEX_RAM_USAGE; dbg[20] = GFX_POLYGON_RAM_USAGE; }
         uint32_t h = ticks(); ui_draw(); music_pump(); uint32_t i = ticks();
         while (frames == last) swiWaitForVBlank();                 // the capture needs one full refresh
-        uint32_t f = ticks(); ink_pass(); top_rain(g.o.rain, g.t); if (g.screen == SC_MENU) top_plate(); else if (g.screen == SC_FLY && g.p.on) top_text(10, 178, tip(), true);
+        uint32_t f = ticks(); ink_pass(); top_rain(g.o.rain, g.t); if (g.screen == SC_MENU) { top_plate(); top_text(89, 178, "Synth Centric", true); } else if (g.screen == SC_FLY && g.p.on) top_text(10, 178, tip(), true);
         music_pump(); uint32_t k = ticks();
         dbg[0] = d; dbg[1] = b - a; dbg[2] = e - b; dbg[3] = k - f; dbg[4] = i - h; dbg[5] = st_polys; dbg[6] = st_verts; dbg[7]++; dbg[8] = (int)g.x; dbg[9] = (int)g.y; dbg[10] = (int)g.z; dbg[11] = g.jet.state; dbg[12] = g.p.on ? g.p.state : -1; if (d > 2) dbg[13]++; if (st_verts > dbg[14]) dbg[14] = st_verts; if ((int32_t)(e - b) > dbg[15]) dbg[15] = e - b; dbg[16] = (int)g.p.x; dbg[17] = (int)g.p.y; dbg[18] = (int)g.p.z; 
 #ifdef PROBE                                                       // frames spent inside a parked jet

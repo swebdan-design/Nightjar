@@ -29,7 +29,7 @@ static void panel(int x, int y, int w, int h, int bg, int a, int b) {
 }
 static void ribbon(void) { int y = 166; panel(6, y, 244, 22, DEEP, CREAM, MID); for (int i = 0; i < 25; i++) rect(12 + i * 48 / 5, y + 5, 1, i % 6 ? 5 : 12, MID); int w = (int)(116 * s.swell), x = 128 + (int)(s.bend * 56); rect(128 - w, y + 12, w * 2, 4, HOT); rect(x - 3, y + 3, 7, 16, CREAM); if (!s.touch) { rect(12, y + 7, 40, 9, DEEP); text("Ribbon", 14, y + 8, DIM, 0); } }
 
-static void menu(void) { static const char *const t[] = {"Fly", "Score", "Tune the city"}; for (int i = 0; i < 3; i++) { bool on = i == s.sel; panel(44, 26 + i * 42, 168, 34, on ? CREAM : BG, CREAM, on ? HOT : MID); text(t[i], 128, 40 + i * 42, on ? BG : DIM, 1); } text("Touch or press A", 128, 170, CREAM, 1); }
+static void menu(void) { static const char *const t[] = {"Fly", "Score", "Synth", "Tune the city"}; for (int i = 0; i < N_MENU; i++) { bool on = i == s.sel; panel(44, 12 + i * 39, 168, 32, on ? CREAM : BG, CREAM, on ? HOT : MID); text(t[i], 128, 25 + i * 39, on ? BG : DIM, 1); } text("Touch or press A", 128, 176, CREAM, 1); }
 
 static void fly(void) {
     bool foot = s.p.on; float X = foot ? s.p.x : s.x, Z = foot ? s.p.z : s.z, yaw = foot ? s.p.yaw : s.yaw, alt = foot ? (s.p.y > 0 ? s.p.y : 0) : s.y; int M = (int)((foot ? .42f : s.M) * 256), x = U(X), z = U(Z), h = U(alt - 8);
@@ -62,6 +62,22 @@ static void tune(void) {
     for (int i = 0; i < 5; i++) { int x = 8 + i * 48; rect(x, 24, 40, 40, 100); for (int j = 0; j < 10; j++) { int h = 10 + (H16(j, i, 3) * 14 >> 16); rect(x + j * 4, 64 - h, 4, h, 0); if (h > 16) rect(x + j * 4 + 1, 67 - h, 2, 1, 255); } for (int v = -5; v <= 5; v++) for (int u = -5; u <= 5; u++) if (u * u + v * v < 30) put(x + 14 + u, 34 + v, 255); if (i == s.tint) { rect(x, 24, 40, 2, 255); rect(x, 62, 40, 2, 255); rect(x, 24, 2, 40, 255); rect(x + 38, 24, 2, 40, 255); } }
     for (int i = 0; i < 4; i++) { int y = 82 + i * 27; int v = (int)((*slider(&s.o, i) - SL[i].a) / (SL[i].b - SL[i].a) * 161); text(SL[i].n, 10, y, CREAM, 0); for (int j = 0; j < 24; j++) { int h = 3 + j / 2; rect(78 + j * 7, y + 9 - h, 5, h, j * 7 <= v ? CREAM : MID); } rect(78 + v, y - 6, 5, 18, CREAM); rect(77 + v, y - 6, 1, 18, 0); rect(83 + v, y - 6, 1, 18, 0); }
 }
+// ---- the synth panel: four tabs, a row of sounds, four sliders and the ribbon to play it with
+static const char *const TAB[] = {"Pad", "Lead", "Bass", "Song"}, *const SOUND[3][3] = {{"Brass", "Choir", "Glass"}, {"Saw", "Flute", "Square"}, {"Round", "Pulse", "Sub"}},
+    *const KNOB[4][4] = {{"Bright", "Attack", "Release", "Level"}, {"Bright", "Glide", "Vibrato", "Level"}, {"Attack", "Glide", "Release", "Level"}, {"Tempo", "Notes", "Harmony", "Melody"}},
+    *const KEYS[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}, *const MODES[] = {"By district", "Minor", "Dorian", "Phrygian", "Lydian", "Harm minor", "Minor pent", "Suspended", "Locrian", "Mixolydian", "Major pent", "Hirajoshi", "Whole tone"};
+void synth_pick(int i, int step) {                                 // i: which button was touched, or -1 for the D-pad
+    Synth *y = &g.syn; if (g.tab != TAB_SONG) { y->sound[g.tab] = i >= 0 ? i : (y->sound[g.tab] + 3 + step) % 3; music_try(g.tab); return; }
+    if (i == 2) music_reseed(); else if (i == 1) y->mode = (y->mode + 1 + 13 + step) % 13 - 1; else y->key = (y->key + 12 + step) % 12;
+}
+static void synth(void) {
+    for (int i = 0; i < 4; i++) { bool on = i == s.tab; int x = 6 + i * 62; rect(x, 4, 58, 17, on ? CREAM : MID); if (!on) rect(x + 1, 5, 56, 15, BG); text(TAB[i], x + 29, 9, on ? BG : CREAM, 1); } rect(6, 21, 244, 2, CREAM);
+    if (s.tab != TAB_SONG) for (int i = 0; i < 3; i++) { bool on = i == s.syn.sound[s.tab]; panel(6 + i * 83, 29, 78, 24, on ? CREAM : BG, CREAM, on ? CREAM : MID); text(SOUND[s.tab][i], 45 + i * 83, 38, on ? BG : CREAM, 1); }
+    else { panel(6, 29, 64, 24, BG, CREAM, MID); text("Key", 14, 38, HOT, 0); text(KEYS[s.syn.key], 62, 38, CREAM, 2); panel(74, 29, 96, 24, BG, CREAM, MID); text(MODES[s.syn.mode + 1], 122, 38, CREAM, 1); panel(174, 29, 76, 24, CREAM, CREAM, CREAM); text("New song", 212, 38, BG, 1); }
+    if (!s.row) { rect(0, 36, 3, 11, CREAM); }
+    for (int i = 0; i < 4; i++) { int y = 66 + i * 25, v = (int)(s.syn.v[s.tab][i] * 161); if (s.row == i + 1) rect(0, y - 2, 3, 11, CREAM); text(KNOB[s.tab][i], 10, y, CREAM, 0); for (int j = 0; j < 24; j++) { int h = 3 + j / 2; rect(66 + j * 7, y + 9 - h, 5, h, j * 7 <= v ? CREAM : MID); } rect(65 + v, y - 6, 7, 18, BG); rect(66 + v, y - 6, 5, 18, CREAM); if (s.tab == TAB_SONG && !i) num(50 + (int)(s.syn.v[3][0] * 60 + .5f), 243, y); }
+    ribbon();
+}
 ITCM_CODE __attribute__((target("arm"), noinline, optimize("O3"))) static void blit(int top) {
     static const uint8_t bayer[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
     for (int y = 0; y < 48; y++) { const uint8_t *t = &bayer[(y & 3) * 4], *p = buf[y]; volatile uint32_t *d = TILES + ((top + y) >> 3) * 256 + (y & 7);
@@ -72,13 +88,15 @@ void ui_draw(void) {
     if (g.screen != last_screen) { last_screen = g.screen; band = 0; for (int i = 0; i < 25; i++) for (int y = 3; y < 8; y++) { int x = 1 + i / 5 * 6 + i % 5, t = y * 32 + x; MAP[t] = (t + 64) | (g.screen == SC_TUNE ? (i / 5 + 1) << 12 : 0); } }
     if (!band) { s = g; for (int i = 0; i < 6; i++) { on_[i] = !g.mute[i]; lev[i] = music_level(i); } }
     y0_ = band * 48; memset(buf, BG, sizeof buf); s.touch = g.touch; s.bend = g.bend; s.swell = g.swell;
-    if (s.screen == SC_FLY) fly(); else if (s.screen == SC_MENU) menu(); else if (s.screen == SC_SCORE) score(); else tune();
+    if (s.screen == SC_FLY) fly(); else if (s.screen == SC_MENU) menu(); else if (s.screen == SC_SCORE) score(); else if (s.screen == SC_SYNTH) synth(); else tune();
     blit(y0_); band = (band + 1) & 3;
 }
 void ui_touch(int x, int y, bool first) {
-    if ((g.screen == SC_FLY || g.screen == SC_SCORE) && (first ? y > 164 : g.touch)) { g.touch = true; g.bend = clampf((x - 128) / 112.0f, -1, 1) * 2; g.swell = clampf(g.swell + .03f, 0, 1); }
+    if ((g.screen == SC_FLY || g.screen == SC_SCORE || g.screen == SC_SYNTH) && (first ? y > 164 : g.touch)) { g.touch = true; g.bend = clampf((x - 128) / 112.0f, -1, 1) * 2; g.swell = clampf(g.swell + .03f, 0, 1); }
     else if (g.screen == SC_FLY) { if (y > 136 && y < 164 && x > 56 && x < 200) { if (first) pilot_button(); } else if (g.jet.state != J_FLY) return; else if (x < 54 && y < 150) { g.autop = false; float h = (134 - y) / 118.0f * 220; if (h < 26) go_street(true); else { g.street = false; g.has_alt = true; g.altT = h > 210 ? 210 : h; } } else if (x > 204 && y < 142) g.throttle = clampf((122 - y) / 94.0f, 0, 1); else if (first && x > 58 && x < 198 && y > 8 && y < 132) { g.has_way = true; g.autop = false; g.wx = g.x + (x - 128) / g.M; g.wz = g.z - (y - 70) / g.M; } }
     else if (g.screen == SC_SCORE) { if (first && y > 50 && y < 162) { int i = (x - 11) / 39; if (x >= 11 && i < 6) { g.mute[i] = !g.mute[i]; music_mute(i, g.mute[i]); } } else if (first && y < 48) music_reseed(); }
-    else if (g.screen == SC_MENU) { static const uint8_t to[] = {SC_FLY, SC_SCORE, SC_TUNE}; if (first && y > 22 && y < 148) { g.sel = (y - 22) / 42; if (g.sel > 2) g.sel = 2; g.screen = to[g.sel]; } }
+    else if (g.screen == SC_MENU) { if (first && y > 8 && y < 164) { g.sel = (y - 8) / 39; if (g.sel > N_MENU - 1) g.sel = N_MENU - 1; g.screen = g.sel; } }
+    else if (g.screen == SC_SYNTH) { static int grab; if (first) { grab = 0; if (y < 24) { int i = (x - 4) / 62; g.tab = i < 0 ? 0 : i > 3 ? 3 : i; } else if (y < 57) { g.row = 0; synth_pick(g.tab == TAB_SONG ? (x < 72 ? 0 : x < 172 ? 1 : 2) : x < 86 ? 0 : x < 169 ? 1 : 2, 1); } else if (y < 162) grab = g.row = 1 + (y - 57) / 26 > 4 ? 4 : 1 + (y - 57) / 26; }
+        if (grab) g.syn.v[g.tab][grab - 1] = clampf((x - 68) / 161.0f, 0, 1); }
     else if (y < 68) { if (first && y > 20 && x > 6) { int i = (x - 6) / 48; if (i > 4) i = 4; g.tint = i; set_tint(i); } } else { int i = (y - 72) / 27; if (i < 0) i = 0; if (i > 3) i = 3; *slider(&g.o, i) = SL[i].a + clampf((x - 80) / 161.0f, 0, 1) * (SL[i].b - SL[i].a); }
 }

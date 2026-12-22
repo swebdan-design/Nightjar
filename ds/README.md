@@ -1,5 +1,7 @@
 # Nightjar for Nintendo DS
 
+By Synth Centric.
+
 A real `.nds` homebrew ROM, written in C with [BlocksDS](https://blocksds.skylyrac.net).
 
 ## Build
@@ -23,6 +25,17 @@ This bakes the art from `../concept/`, synthesises the instrument samples, and w
 | Start | Menu | Menu |
 
 Touch: tap the map to set a course, the tower to pick a height (its base is street level), the lever for speed, and drag the ribbon to bend the lead and open the brass. On the Score screen, tap a layer to mute it, or the chord for a new piece.
+
+## Synth screen
+
+From the menu. Tabs for pad, lead, bass and song; everything changes live, and the ribbon plays along.
+
+- **Pad:** brass, choir or glass. Bright, attack, release, level.
+- **Lead:** saw, flute or square. Bright, glide, vibrato, level.
+- **Bass:** round, pulse or sub. Attack, glide, release, level.
+- **Song:** key, scale and a new song. Tempo, notes, harmony, melody.
+
+Without the stylus: L and R change tab, up and down pick a row, left and right change it, A plays a note (or starts a new song on the Song tab).
 
 ## How it works
 
