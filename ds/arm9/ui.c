@@ -34,6 +34,7 @@ static void button(int x, int y, int w, const char *t, bool on) { rect(x, y, w, 
 
 // ---- inside a place: a plan of it, the clock, the run of tricks, and the balance he has to keep
 static void clock_(char *t, int n, float s_) { int c = (int)(s_ * 10 + .5f); snprintf(t, n, "%d:%02d.%d", c / 600, c / 10 % 60, c % 10); }
+#pragma GCC push_options
 static void place_page(void) {
     char t[32]; const Rider *r = &rd; bool roost = s.place == 1; panel(6, 6, 122, 128, DEEP, CREAM, MID); float sc = roost ? .6f : .95f, cx_ = 67, cy_ = 70, mx_ = s.place == 2 ? 8 : 0, mz_ = roost ? 0 : 16; float sv = sc; if (s.place == 3) { sc = .36f; sv = -1 / 12.0f; cy_ = 16; }
 #define QX(v) ((int)(cx_ + ((v) - mx_) * sc))
@@ -49,7 +50,17 @@ static void place_page(void) {
     bool live = r->on && (r->wheel || r->state == R_GRIND); panel(138, 100, 112, 16, DEEP, live ? CREAM : MID, MID); rect(178, 103, 32, 10, live ? MID : BG); if (live) { int X = 194 + (int)(clampf(r->bal, -1, 1) * 50); rect(X - 2, 98, 5, 20, CREAM); } else text("Balance", 194, 105, MID, 1); button(138, 118, 112, pk.notes ? "Trick notes: on" : "Trick notes: off", pk.notes);
     bool busy = hint_busy(); panel(6, 138, 244, 24, busy ? BG : CREAM, CREAM, busy ? MID : CREAM); text(hint(), 128, 147, busy ? CREAM : BG, 1); ribbon();
 }
+static void hang_page(void) {
+    static const char *const what[10][2] = {{"Yours. It comes", "wherever he calls."}, {"Quick and steady.", "R slides."}, {"Small and nimble.", "R spins it round."}, {"Pushes through.", "R throws him up."}, {"Hovers anywhere.", "R hangs a line."}, {"R opens its wings:", "over the traffic."}, {"R: nitro. Cars go", "over the top."}, {"Touch the map and", "it drives there."}, {"Fastest of all. R", "glides, no engine."}, {"R loops and rolls", "among the towers."}};
+    panel(6, 6, 122, 128, DEEP, CREAM, MID); for (int i = 0; i <= N_VEH; i++) { int y = 9 + i * 12; bool on = i == hang.sel, has = hang_has(i); if (on) rect(10, y, 114, 12, CREAM); text(has ? i ? kinds[i - 1].name : "Nightjar" : "? ? ?", 18, y + 3, on ? BG : has ? CREAM : DIM, 0); }
+    for (int i = place_word_at[3]; i < place_word_at[4]; i++) { const uint8_t *w = place_word[i]; line(138 + ((w[0] - 84) * 9 >> 4), 7 + (w[1] * 9 >> 4), 138 + ((w[2] - 84) * 9 >> 4), 7 + (w[3] * 9 >> 4), CREAM); }
+    int k = hang.sel - 1; bool has = hang_has(hang.sel); text(has ? k < 0 ? "Nightjar" : kinds[k].name : "Not found yet", 138, 40, HOT, 0); if (has) { text(what[hang.sel][0], 138, 54, CREAM, 0); text(what[hang.sel][1], 138, 65, CREAM, 0); float v = k < 0 ? 139 : kinds[k].top, m = k < 0 ? 1.6f : kinds[k].mass; text("Speed", 138, 86, DIM, 0); rect(176, 86, 74, 7, MID); rect(176, 86, (int)(v * 74 / 190), 7, CREAM); text("Weight", 138, 100, DIM, 0); rect(176, 100, 74, 7, MID); rect(176, 100, (int)(sqrtf(m / 9) * 74), 7, CREAM); }
+    else { float X, Z; fleet_at_(k, s.luna.z, &X, &Z); text(X < -150 ? "Look on the west" : X > 250 ? "Look on the east" : "Look in the middle", 138, 54, CREAM, 0); text(kinds[k].f & (K_PLANE | K_AIR) ? "side, on a roof." : "side, in a street.", 138, 65, CREAM, 0); text("A ? marks it on", 138, 86, DIM, 0); text("the map up close.", 138, 97, DIM, 0); }
+    button(138, 116, 112, "B: Back out", false); bool busy = hint_busy(); panel(6, 138, 244, 24, busy ? BG : CREAM, CREAM, busy ? MID : CREAM); text(hint(), 128, 147, busy ? CREAM : BG, 1); ribbon();
+}
+#pragma GCC pop_options
 static void fly(void) {
+    if (hang.on == 2) { hang_page(); return; }
     if (s.place) { place_page(); return; }
     bool foot = s.p.on; float X = foot ? s.p.x : s.x, Z = foot ? s.p.z : s.z, yaw = foot ? s.p.yaw : s.yaw, alt = foot ? (s.p.y > 0 ? s.p.y : 0) : s.y; int M = (int)((foot ? .42f : s.M) * 256), x = U(X), z = U(Z), h = U(alt - 8);
     panel(56, 6, 144, 128, DEEP, CREAM, MID);
@@ -70,14 +81,17 @@ static void fly(void) {
     for (int k = 0; k <= N_VEH; k++) { if (foot && s.p.state == P_DRIVE && k == s.ride.kind) continue; float vx = at[k][0], vz = at[k][1]; bool sure = true; if (k < N_VEH) { sure = s.fleet[k].found; float D = fabsf(vx - X) + fabsf(vz - Z); if (k && k == s.craft && !foot) continue; if (D > (k == s.mine ? 1e9f : s.ride.ping > 0 ? 1500 : sure ? 700 : 260)) continue; }
         int X1 = PX(U(vx)), Y1 = PY(U(vz)); X1 = X1 < 68 ? 68 : X1 > 188 ? 188 : X1; Y1 = Y1 < 16 ? 16 : Y1 > 125 ? 125 : Y1; if (Y1 + 5 < y0_ || Y1 - 5 >= y0_ + 48) continue; static const uint16_t icon[5][8] = {{0x0F0, 0x198, 0x30C, 0x7FF, 0xFFF, 0xFFF, 0x30C, 0x30C}, {0x801, 0x402, 0x264, 0x198, 0x0F0, 0x0F0, 0x060, 0x1F8}, {0x1F8, 0x7FE, 0xFFF, 0xFFF, 0x7FE, 0x1F8, 0x294, 0x492}, {0x0F0, 0x198, 0x180, 0x0C0, 0x060, 0x060, 0x000, 0x060}, {0x060, 0x060, 0x0F0, 0x7FE, 0xFFF, 0x060, 0x0F0, 0x1F8}}; const uint16_t *q = icon[kinds[k == N_VEH ? 0 : k].f & K_PLANE && sure ? 4 : k == N_VEH ? 2 : !sure ? 3 : kinds[k].f & K_AIR ? 1 : 0];
         rect(X1 - 7, Y1 - 5, 14, 10, DEEP); for (int v = 0; v < 8; v++) for (int u = 0; u < 12; u++) if (q[v] >> u & 1) put(X1 + u - 6, Y1 + v - 4, CREAM); }
-    // the doors of the places: a little arch, held at the edge when it is a few blocks off
-    for (int k = 1; k < 4; k++) { if (k == 3 && !cold_ready()) continue; static float at_[4][2]; if (!y0_) door_at(k, Z, &at_[k][0], &at_[k][1]); float vx = at_[k][0], vz = at_[k][1]; if (fabsf(vx - X) + fabsf(vz - Z) > 600) continue; int X1 = PX(U(vx)), Y1 = PY(U(vz)); X1 = X1 < 68 ? 68 : X1 > 188 ? 188 : X1; Y1 = Y1 < 16 ? 16 : Y1 > 125 ? 125 : Y1; if (Y1 + 5 < y0_ || Y1 - 5 >= y0_ + 48) continue; static const uint8_t arch[9] = {0x18, 0x3C, 0x7E, 0xFF, 0xE7, 0xC3, 0xC3, 0xC3, 0xC3}; rect(X1 - 5, Y1 - 5, 10, 11, DEEP); for (int v = 0; v < 9; v++) for (int u = 0; u < 8; u++) if (arch[v] >> u & 1) put(X1 + u - 4, Y1 + v - 4, CREAM); }
+    // the places, each with its own sign and always on the map, held at the edge when it is far off: a wheel for the Roost, a board on wheels for Underspan, a snowy peak for Coldwing
+    for (int k = 1; k < 4; k++) { static float at_[4][2]; if (!y0_) door_at(k, Z, &at_[k][0], &at_[k][1]); int X1 = PX(U(at_[k][0])), Y1 = PY(U(at_[k][1])); X1 = X1 < 69 ? 69 : X1 > 187 ? 187 : X1; Y1 = Y1 < 17 ? 17 : Y1 > 124 ? 124 : Y1; if (Y1 + 6 < y0_ || Y1 - 6 >= y0_ + 48) continue;
+        static const uint16_t sign[3][9] = {{0x0F8, 0x124, 0x222, 0x272, 0x3FE, 0x272, 0x222, 0x124, 0x0F8}, {0x000, 0x401, 0x603, 0x3FE, 0x1FC, 0x000, 0x18C, 0x18C, 0x000}, {0x020, 0x070, 0x050, 0x0A8, 0x174, 0x1FC, 0x3FE, 0x3FE, 0x7FF}}; rect(X1 - 7, Y1 - 6, 14, 12, DEEP); for (int v = 0; v < 9; v++) for (int u = 0; u < 11; u++) if (sign[k - 1][v] >> u & 1) put(X1 + u - 5, Y1 + v - 4, CREAM); }
     if (foot) { int X1 = PX(U(s.jet.x)), Y1 = PY(U(s.jet.z)); X1 = X1 < 68 ? 68 : X1 > 188 ? 188 : X1; Y1 = Y1 < 16 ? 16 : Y1 > 125 ? 125 : Y1; static const uint8_t bat[7] = {0x01, 0x07, 0x7F, 0x3F, 0x1F, 0x0B, 0x01}; for (int v = 0; v < 7; v++) for (int u = -6; u <= 6; u++) if (bat[v] >> abs(u) & 1) put(X1 + u, Y1 + v - 3, CREAM); }
     bool busy = hint_busy(); const char *t = hint(); panel(56, 138, 144, 24, busy ? BG : CREAM, CREAM, busy ? MID : CREAM); text(t, 128, 147, busy ? CREAM : BG, 1);
     int fill = (int)(clampf(alt / 220, 0, 1) * 118); for (int j = 0; j < 118; j++) { int y = 134 - j; if (y < y0_ || y >= y0_ + 48) continue; int w = j < 60 ? 14 : j < 88 ? 10 : j < 104 ? 6 : 1; rect(28 - w, y, w * 2 + 1, 1, j < fill ? HOT : DEEP); if (j < fill) for (int i = -w; i <= w; i++) if (!(i & 3)) put(28 + i, y, MID); put(28 - w, y, CREAM); put(28 + w, y, CREAM); }
     rect(13, 135, 31, 2, s.street ? CREAM : MID); text(s.street && !foot ? "Street" : "Alt", 28, 140, CREAM, 1); num((int)(alt + .5f), 28, 150);
     panel(216, 14, 24, 120, DEEP, CREAM, MID); for (int i = 0; i < 9; i++) rect(222, 24 + i * 12, 12, 1, MID); int ty = 118 - (int)(s.throttle * 94); rect(212, ty, 32, 9, CREAM); rect(212, ty + 4, 32, 1, BG); text("Speed", 228, 140, DIM, 1); num((int)(foot ? hypotf(s.p.vx, s.p.vz) : s.speed * 2.2f), 228, 150); ribbon();
 }
+#pragma GCC push_options
+#pragma GCC optimize("Os")
 static void score(void) {
     static const char *const L_[] = {"Drone", "Brass", "Bass", "Drum", "Lead", "Air"}; panel(6, 6, 244, 40, BG, CREAM, MID); big(music_chord(), 18, 15); text(music_section(), 238, 14, HOT, 2);
     for (int i = 0; i < 6; i++) { int x = 14 + i * 39; panel(x, 54, 34, 92, BG, on_[i] ? CREAM : MID, MID); for (int j = 0; j < 16; j++) rect(x + 7, 136 - j * 5, 20, 3, on_[i] && j < lev[i] ? j > 11 ? CREAM : HOT : DEEP); text(L_[i], x + 17, 151, on_[i] ? CREAM : MID, 1); } ribbon();
@@ -142,6 +156,7 @@ ITCM_CODE __attribute__((target("arm"), noinline, optimize("O3"))) static void b
         for (int x = 0; x < 32; x++, p += 8, d += 8) { uint32_t w0 = ((const uint32_t *)p)[0], w1 = ((const uint32_t *)p)[1]; if (!(w0 | w1)) { *d = 0x11111111; continue; } if ((w0 & w1) == 0xFFFFFFFF) { *d = 0x22222222; continue; }
             uint32_t w = 0; for (int i = 0; i < 8; i++) { int l = p[i], k = l < 34 ? 0 : l < 70 ? 2 : l < 112 ? 4 : l < 150 ? 8 : l < 190 ? 12 : l < 237 ? 14 : 16; w |= (t[i & 3] < k ? 2u : 1u) << (i * 4); } *d = w; } }
 }
+#pragma GCC pop_options
 void ui_draw(void) {
     if (g.screen != last_screen) { last_screen = g.screen; band = 0; for (int i = 0; i < 25; i++) for (int y = 3; y < 8; y++) { int x = 1 + i / 5 * 6 + i % 5, t = y * 32 + x; MAP[t] = (t + 64) | (g.screen == SC_TUNE ? (i / 5 + 1) << 12 : 0); } }
     if (!band) { s = g; for (int i = 0; i < 6; i++) { on_[i] = !g.mute[i]; lev[i] = music_level(i); } }
@@ -149,8 +164,10 @@ void ui_draw(void) {
     if (s.screen == SC_FLY) fly(); else if (s.screen == SC_MENU) menu(); else if (s.screen == SC_SCORE) score(); else if (s.screen == SC_SYNTH) synth(); else if (s.screen == SC_SEQ) melody(); else if (s.screen == SC_ALBUM) album(); else tune();
     blit(y0_); band = (band + 1) & 3;
 }
+#pragma GCC optimize("Os")
 void ui_touch(int x, int y, bool first) {
     if (g.screen < SC_TUNE && (first ? y > 164 : g.touch)) { g.touch = true; g.bend = clampf((x - 128) / 112.0f, -1, 1) * 2; g.swell = clampf(g.swell + .03f, 0, 1); }
+    else if (g.screen == SC_FLY && hang.on) { if (first && hang.on == 2) { if (y > 136 && y < 164) pilot_button(); else if (x < 130 && y > 8 && y < 129) hang_pick((y - 9) / 12); else if (x > 136 && y > 114 && y < 136) hang_step(0, KEY_B); } }
     else if (g.screen == SC_FLY && g.place) { if (first && y > 136 && y < 164) pilot_button(); else if (first && y > 116 && y < 136 && x > 136) pk.notes = !pk.notes; }
     else if (g.screen == SC_FLY) { if (y > 136 && y < 164 && x > 56 && x < 200) { if (first) pilot_button(); } else if (g.jet.state != J_FLY) { if (g.p.on && g.p.state == P_DRIVE && x > 204 && y < 142) g.throttle = clampf((122 - y) / 94.0f, 0, 1); else if (first && g.p.on && g.p.state == P_DRIVE && kinds[g.ride.kind].f & K_PING && x > 58 && x < 198 && y > 8 && y < 132) { g.has_way = true; way_street(g.p.x + (x - 128) / g.M, g.p.z - (y - 70) / g.M); } } else if (x < 54 && y < 150) { g.autop = false; float h = (134 - y) / 118.0f * 220; if (h < 26) go_street(true); else { g.street = false; g.has_alt = true; g.altT = h > 210 ? 210 : h; } } else if (x > 204 && y < 142) g.throttle = clampf((122 - y) / 94.0f, 0, 1); else if (first && x > 58 && x < 198 && y > 8 && y < 132) { g.has_way = true; g.autop = false; g.wx = g.x + (x - 128) / g.M; g.wz = g.z - (y - 70) / g.M; } }
     else if (g.screen == SC_SCORE) { if (first && y > 50 && y < 162) { int i = (x - 11) / 39; if (x >= 11 && i < 6) { g.mute[i] = !g.mute[i]; music_mute(i, g.mute[i]); } } else if (first && y < 48) music_reseed(); }

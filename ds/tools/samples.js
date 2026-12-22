@@ -7,7 +7,14 @@ let seed = 7; const rnd = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>
 function ifft(re, im) { const n = re.length; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
   for (let L = 2; L <= n; L <<= 1) { const a = W / L, wr = Math.cos(a), wi = Math.sin(a); for (let i = 0; i < n; i += L) { let r = 1, m = 0; for (let k = 0; k < L / 2; k++) { const p = i + k, q = p + L / 2, x = re[q] * r - im[q] * m, y = re[q] * m + im[q] * r; re[q] = re[p] - x; im[q] = im[p] - y; re[p] += x; im[p] += y; const t = r * wr - m * wi; m = r * wi + m * wr; r = t; } } } }
 const low = (f, fc, q) => { const r = f / fc; return 1 / Math.sqrt((1 - r * r) ** 2 + (r / q) ** 2); };
-function pad(N, note, cents, amp) {                                // amp(h, f) -> level of harmonic h
+// How loud a loop is all the way round, 25 ms at a time. Random phases can leave a moment where the parts cancel, and in a loop that hole comes back every second.
+function around(b) { const N = b.length, w = 552, e = new Float64Array(N); let s = 0; for (let i = -w >> 1; i < w >> 1; i++) s += b[(i + N) % N] ** 2; for (let i = 0; i < N; i++) { e[i] = Math.sqrt(Math.max(s, 1e-12) / w); s += b[(i + (w >> 1)) % N] ** 2 - b[(i - (w >> 1) + N) % N] ** 2; } return e; }
+// So: throw the phases many times, keep the evenest, then ride the level the rest of the way. A soft sound and its bright twin
+// play together, so they are made from the same throw: their waves then add up instead of cancelling
+function pads(N, note, cents, ...amps) { let best = null, bq = -1; for (let t = 0; t < 40; t++) { const s0 = Math.imul(seed + t * 7919, 1664525) >>> 0, set = []; let q = 9; for (const a of amps) { seed = s0; const b = smear(N, note, cents, a), e = around(b); let s = 0, m = 1e9; for (const v of e) { s += v; m = Math.min(m, v); } q = Math.min(q, m / (s / N)); set.push(b); } if (q > bq) { bq = q; best = set; } }
+  for (const b of best) { const e = around(b); let s = 0; for (const v of e) s += v; s /= N; for (let i = 0; i < N; i++) b[i] *= Math.min(3, (s / e[i]) ** .8); } return best; }
+const pad = (N, note, cents, amp) => pads(N, note, cents, amp)[0];
+function smear(N, note, cents, amp) {                                // amp(h, f) -> level of harmonic h
   const re = new Float64Array(N), im = new Float64Array(N), f0 = hz(note); for (let h = 1; h * f0 < SR * .46; h++) { const f = f0 * h, a = amp(h, f), bw = Math.max(.35, f * (2 ** (cents / 1200) - 1)) * N / SR, c = f * N / SR, R = Math.ceil(bw * 2.5); let tot = 0; const g = []; for (let k = Math.max(1, Math.round(c) - R); k <= Math.round(c) + R && k < N / 2; k++) { const v = Math.exp(-(((k - c) / bw) ** 2)); g.push([k, v]); tot += v * v; } for (const [k, v] of g) { const p = rnd() * W, A = a * v / Math.sqrt(tot); re[k] += A * Math.cos(p); im[k] += A * Math.sin(p); } }
   ifft(re, im); return re;
 }
@@ -15,15 +22,16 @@ const norm = (b, rms, peak = 31000) => { let s = 0, m = 0; for (const v of b) { 
 const out = [], add = (name, data, note, loop) => { if (data.length & 1) data = data.slice(0, -1); out.push({ name, data, note, loop }); };
 const saw = (fc, q) => (h, f) => 1 / h * low(f, fc, q);
 
-for (const n of [33, 39, 45, 51, 57, 63, 69, 75]) { const N = 32768; add('BRASS', norm(pad(N, n, 17, saw(330 + hz(n) * .7, .9)), .2), n, 1); add('BRASSB', norm(pad(n < 45 ? N / 2 : N, n, 15, saw(2100 + hz(n) * 1.6, 1.5)), .2), n, 1); }
-for (const n of [57, 63, 69, 75, 81]) { const N = 16384, pw = h => Math.abs(Math.sin(Math.PI * h * .4)), a = (fc, q) => (h, f) => (.6 + .5 * pw(h)) / h * low(f, fc, q); add('LEAD', norm(pad(N, n, 5, a(700 + hz(n), 1.1)), .2), n, 1); add('LEADB', norm(pad(N, n, 5, a(2600 + hz(n) * 1.5, 2)), .2), n, 1); }
+for (const n of [33, 39, 45, 51, 57, 63, 69, 75]) { const N = 32768, A = saw(330 + hz(n) * .7, .9), B = saw(2100 + hz(n) * 1.6, 1.5), p = n < 45 ? [pad(N, n, 17, A), pad(N / 2, n, 15, B)] : pads(N, n, 17, A, B); add('BRASS', norm(p[0], .2), n, 1); add('BRASSB', norm(p[1], .2), n, 1); }
+const two = (name, N, n, c, a, b) => { const p = pads(N, n, c, a, b); add(name, norm(p[0], .2), n, 1); add(name + 'B', norm(p[1], .2), n, 1); };
+for (const n of [57, 63, 69, 75, 81]) { const N = 16384, pw = h => Math.abs(Math.sin(Math.PI * h * .4)), a = (fc, q) => (h, f) => (.6 + .5 * pw(h)) / h * low(f, fc, q); two('LEAD', N, n, 5, a(700 + hz(n), 1.1), a(2600 + hz(n) * 1.5, 2)); }
 for (const n of [28, 36, 44]) add('BASS', norm(pad(16384, n, 5, (h, f) => (h === 1 ? 1.6 : 1 / h) * low(f, 190 + hz(n) * .8, 1)), .26), n, 1);
 // other sounds for the synth panel
 { const vowel = fs_ => (h, f) => h ** -.6 * fs_.reduce((a, [c, w, g]) => a + g * Math.exp(-(((f - c) / w) ** 2)), .02), OO = vowel([[330, 170, 1], [780, 160, .4]]), AH = vowel([[680, 200, 1], [1120, 200, .8], [2650, 350, .35], [3300, 400, .15]]), bell = t => h => t[h] || 0, P5 = [45, 53, 61, 69, 77], P = [57, 63, 69, 75, 81];
-  for (const n of P5) { add('CHOIR', norm(pad(16384, n, 22, OO), .2), n, 1); add('CHOIRB', norm(pad(16384, n, 20, AH), .2), n, 1); }
-  for (const n of P5) { add('GLASS', norm(pad(16384, n, 8, bell({ 1: 1, 2: .15, 4: .3 })), .2), n, 1); add('GLASSB', norm(pad(16384, n, 9, bell({ 1: .5, 3: .3, 4: .6, 7: .22, 9: .3, 13: .12 })), .2), n, 1); }
-  for (const n of P) { add('FLUTE', norm(pad(8192, n, 5, bell({ 1: 1, 2: .12, 3: .05 })), .2), n, 1); add('FLUTEB', norm(pad(8192, n, 7, bell({ 1: 1, 2: .5, 3: .22, 4: .12, 5: .06 })), .2), n, 1); }
-  const sq = (fc, q) => (h, f) => h & 1 ? 1 / h * low(f, fc, q) : 0; for (const n of P) { add('SQUARE', norm(pad(8192, n, 3, sq(600 + hz(n), 1)), .2), n, 1); add('SQUAREB', norm(pad(8192, n, 3, sq(3000 + hz(n) * 1.5, 1.6)), .2), n, 1); }
+  for (const n of P5) { two('CHOIR', 16384, n, 21, OO, AH); }
+  for (const n of P5) { two('GLASS', 16384, n, 8, bell({ 1: 1, 2: .15, 4: .3 }), bell({ 1: .5, 3: .3, 4: .6, 7: .22, 9: .3, 13: .12 })); }
+  for (const n of P) { two('FLUTE', 8192, n, 6, bell({ 1: 1, 2: .12, 3: .05 }), bell({ 1: 1, 2: .5, 3: .22, 4: .12, 5: .06 })); }
+  const sq = (fc, q) => (h, f) => h & 1 ? 1 / h * low(f, fc, q) : 0; for (const n of P) { two('SQUARE', 8192, n, 3, sq(600 + hz(n), 1), sq(3000 + hz(n) * 1.5, 1.6)); }
   for (const n of [28, 36, 44]) add('PULSE', norm(pad(8192, n, 3, (h, f) => Math.abs(Math.sin(Math.PI * h * .28)) / h * low(f, 520 + hz(n) * 2, 1.8)), .24), n, 1);
   for (const n of [28, 36, 44]) add('SUB', norm(pad(8192, n, 2, bell({ 1: 1, 2: .1 })), .28), n, 1); }
 // electric piano: struck, with two quiet repeats fading into the distance

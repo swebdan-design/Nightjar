@@ -96,7 +96,7 @@ bool send_down(void) { int k = g.mine; do k = (k + 1) % N_VEH; while (!g.fleet[k
 
 // every frame: Luna drifts, the nearest vehicle wakes, he finds things
 void fleet_step(float dt) {
-    Pilot *p = &g.p; Ride *r = &g.ride; luna_step(dt); p->aboard = p->y > 150 && p->on && p->state == P_GROUND && luna_top(p->x, p->z) > 0;
+    Pilot *p = &g.p; Ride *r = &g.ride; luna_step(dt); hang_tick(dt); if (hang.on) return; p->aboard = p->y > 150 && p->on && p->state == P_GROUND && luna_top(p->x, p->z) > 0;
     if (p->on && (p->state == P_DRIVE || (p->state == P_HANG && p->hook == 1))) { g.last = r->kind; return; } if (r->come) { come(dt); return; }
     if (g.order && p->on && p->state == P_GROUND && !p->aboard) { g.order = false; fleet_use(g.mine); if (kinds[g.mine].f & K_AIR) { g.ride.x = p->x + 60; g.ride.z = p->z - 40; g.ride.y = p->y + 70; g.ride.come = 1; g.ride.ct = 0; } else car_park(p->x, p->z); return; }
     static int turn; if (++turn & 7) return;                        // a few times a second is plenty to look round

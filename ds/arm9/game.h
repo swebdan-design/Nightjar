@@ -33,7 +33,7 @@ typedef struct { int state; float t; int n[ROPE][3], o[ROPE][3]; } Rope;        
 extern Rope rope;      // a: where the line holds. v_: the pivot he turns about
 #define N_MARK 26
 typedef struct { float x, z, s, c; bool on; } Mark;
-typedef struct { bool in, stop, rub; int kind, come; float ct, lost, spin, wind, wing, hy, boost, heat, ping, vy, x, y, z, yaw, vx, vz, f, slip, steer, roll, rv, pitch, wheel, shake, ding, honk, squeal, mt; int mi; Mark mark[N_MARK]; } Ride;       // the vehicle nearest to him
+typedef struct { bool in, stop, rub; int kind, come; bool drop; int ave; float chute; float ct, lost, spin, wind, wing, hy, boost, heat, ping, vy, x, y, z, yaw, vx, vz, f, slip, steer, roll, rv, pitch, wheel, shake, ding, honk, squeal, mt; int mi; Mark mark[N_MARK]; } Ride;       // the vehicle nearest to him
 typedef struct { bool on; int8_t ave, dir; uint8_t type, lane; float z, v, wait, off, shove, hop; } Car;
 typedef struct { float x, z, yaw, near; int type, id, frame; } Person;
 #define N_CAR 26
@@ -106,8 +106,14 @@ void place_step(float dt, uint32_t held, uint32_t down);
 void place_button(void);
 const char *place_hint(void);
 const char *place_tip(void);
+// inside Luna
+typedef struct { int on, sel, from; float t, len, a, b, h, open, hold, turn, lift; } Hang;          // on: 1 flying in, 2 inside. sel: 0 the jet, else kind + 1. from: what he came in, -1 on foot
+extern Hang hang; void luna_at(float a, float b, float h, float *x, float *y, float *z); bool hatch_near(void); bool hatch_foot(void); bool hang_has(int i); void hang_enter(void); void hang_button(void); void hang_pick(int i); void hang_step(float dt, uint32_t dn); void hang_tick(float dt); Cam hang_cam(void); const char *hang_hint(void); void drop_step(float dt, int ix, bool gas, bool brake);
 bool luna_north(void);                                        // over the mountain side of the city
 float place_h(float x, float z);
+// the doors between one place and the next: a real pair that slides apart, then a great pair that closes over the picture while the next place is made ready
+typedef struct { bool on, done; int k, title; float t, pre, hold, s, open, linger; void (*mid)(void); } Shut;        // k: which venue's doors, 0 none. title: 1-3 the venues, 4 Luna, 5 the city, 0 none
+extern Shut shut; void shut_go(int k, int title, float pre, float hold, void (*mid)(void)); bool shut_step(float dt, uint32_t *held, uint32_t *dn); void shut_draw(void); float gate_z(int k); int door_here(void); void door_enter(int k); bool door_out(void);
 void door_at(int k, float z, float *X, float *Z);
 void rider_reset(void);
 // mtn.c
@@ -135,9 +141,9 @@ bool cold_ready(void);
 float cold_h(float x, float z);
 int cold_rails(const float (**R)[6]);
 bool cold_walls(float *x, float *z);
-bool cold_exit(float x, float z);
+
 void cold_start(float *x, float *z, float *yaw);
-void cold_foot(float *x, float *z);
+
 void cold_load(void *mem);
 void cold_step(float dt);
 void cold_map(void (*line)(int, int, int, int, int), int light, int hot, int dim);
@@ -175,6 +181,7 @@ void drive_step(float dt, int ix, bool gas, bool brake, bool slide, bool horn);
 void solids_reset(void);
 float land_y(float x, float z, float feet);
 float roof_near(float x, float z);
+int tree_at(int i, int j, int k, float *X, float *Z);        // height in sixteenths
 bool wall_push(float *x, float *z, float y, float r);
 bool jet_push(float *x, float *z, float y, float pad, float most);
 void pilot_hand(float *h, float *mid);
@@ -187,7 +194,7 @@ void top_flip(void);
 void set_tint(int i);
 void top_text(int x, int y, const char *s, bool plate);
 void top_plate(void);
-void place_card(void);
+
 void top_snow(float t);
 void top_rain(float amount, float t);
 extern int st_polys, st_verts, detail;

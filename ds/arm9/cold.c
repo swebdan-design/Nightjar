@@ -30,10 +30,9 @@ void cold_load(void *mem) {
 bool cold_ready(void) { return true; }
 int cold_rails(const float (**R)[6]) { *R = logs; return N_LOG; }
 const float *cold_log(int k) { return logs[k]; }
-bool cold_walls(float *x, float *z) { float X = clampf(*x, -138, 138), Z = clampf(*z, fabsf(*x) < 5 ? -30 : -21, 1345); bool hit = X != *x || Z != *z; *x = X; *z = Z; return hit; }
-bool cold_exit(float x, float z) { return z < -26 && fabsf(x) < 5; }
+bool cold_walls(float *x, float *z) { float X = clampf(*x, -138, 138), Z = clampf(*z, -21, 1345); bool hit = X != *x || Z != *z; *x = X; *z = Z; return hit; }
+static void cable_car(void) { rider_reset(); postcards(); }
 void cold_start(float *x, float *z, float *yaw) { *x = 4; *z = -6; *yaw = 0; }
-void cold_foot(float *x, float *z) { *x = 0; *z = -15; }
 bool cold_tree(float x, float y, float z) {                         // has he hit one? They are in order down the hill
     int a = 0, b = mtn.n, X = (int)(x * 32), Z = (int)(z * 16); while (a < b) { int m = (a + b) >> 1; if (mtn.tree[m].z < Z - 24) a = m + 1; else b = m; } for (; a < mtn.n && mtn.tree[a].z < Z + 24; a++) { const Tree *t = &mtn.tree[a]; int d = t->x - X; if (d < 38 && d > -38 && y < t->y / 32.0f + t->s) return true; } return false; }
 void cold_clear(float *x, float z) {                                // out of the trees, toward the nearest run
@@ -47,7 +46,7 @@ void cold_step(float dt) {
     if (!r->on) return; if (c->buried && r->state == R_CRASH && r->t > 1.2f) { c->buried = false; rider_reset(); return; }
     if (r->state != R_CRASH && r->state != R_GRIND && cold_tree(x, y, z)) { rider_crash("Off!"); return; }
     if (z < 14) { r->lap = 0; r->clock = false; } else if (z < 1290) { r->clock = true; r->lap += dt; c->low = z < c->low ? z : c->low; } else if (r->clock) { r->clock = false; r->lastlap = r->lap; if (r->started && (!best[3].lap || r->lap < best[3].lap)) { best[3].lap = r->lap; r->say = "Fastest run!"; r->sayt = 2.5f; } r->started = false; } if (z < 14) r->started = true;
-    if (z > 1335 && r->state == R_GROUND) { pk.wait = .9f; pk.next = 3; rider_bank(); rider_reset(); postcards(); }                          // the cable car takes him back up
+    if (z > 1335 && r->state == R_GROUND) { rider_bank(); shut_go(0, 3, 0, .4f, cable_car); }                          // the cable car takes him back up
     // an owl with a camera takes any trick done close to it
     int tr = r->mult; if (tr > c->tricks) for (int k = 0; k < 3; k++) { float dx = x - c->owl[k][0], dz = z - c->owl[k][2]; if (!(c->took >> k & 1) && dx * dx + dz * dz < 1500) { c->took |= 1 << k; c->shoot = k + 1; r->say = "Flash! Postcard taken"; r->sayt = 2.5f; } } c->tricks = tr;
 }

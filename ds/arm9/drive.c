@@ -1,4 +1,5 @@
 // On the road: grip and slides, walls, traffic, the kerb a car waits at. What differs between the cars is in the table in fleet.c.
+#pragma GCC optimize("Os")
 #include "game.h"
 #define ROAD_Y .45f
 #define FAR_AWAY 200.0f                                             // further than this when he lands, and it comes to wait for him
@@ -31,7 +32,7 @@ void car_out(void) {
     for (int k = 0; k < 4; k++) { float d = k & 1 ? side : -side, l = k < 2 ? .2f : -4, x = r->x + c * d + s * l, z = r->z - s * d + c * l, a = x, b = z, top; if ((!air && zone(fl(x / AVE), fl(z / ST)) == Z_RIVER) || wall_push(&a, &b, G, .8f) || jet_push(&a, &b, G, .5f, 99) || (G < 3 && car_at(x, z, .6f, &top))) continue; X = x; Z = z; Y = G; break; }
     float f = land_y(X, Z, Y); p->x = X; p->z = Z; p->y = Y; if (f > 0) { p->sx = X; p->sz = Z; p->sy = f; } p->vx = p->vz = p->vy = 0; p->yaw = r->yaw; p->state = Y > f + .5f ? P_AIR : P_GROUND; if (air && p->state == P_AIR) { p->vx = wx; p->vz = wz; p->vy = 5; } p->pose = POSE_IDLE; p->by = 1; p->bx = p->bz = 0; sfx(SFX_DOOR);
 }
-void car_button(void) { if (KD->f & K_AIR) car_out(); else g.ride.stop = !g.ride.stop; }              // brakes to a stand, then he gets out
+void car_button(void) { if (g.ride.drop) return; if (KD->f & K_AIR) car_out(); else g.ride.stop = !g.ride.stop; }              // brakes to a stand, then he gets out
 
 static float knock;                                                 // the hardest hit this frame
 static void bump(Ride *r, float dx, float dz, float at, float turn) {                                     // pushed by dx, dz at a circle: move, turn about the middle, lose the speed into the wall
@@ -62,7 +63,7 @@ void car_move(float dt, int ix, bool gas, bool brake, bool slide) {
     float hold = (slide ? 1.5f : fabsf(l) > 9 ? 3.6f : 8) * (r->heat > 1 ? .5f : 1) * (r->hy > .4f ? .45f : 1); float k = expf(-hold * dt), lost = fabsf(l) * (1 - k); l *= k; if (gas) f += lost * .45f; r->vx = s * f + c * l; r->vz = c * f - s * l; r->x += r->vx * dt; r->z += r->vz * dt; r->f = f; r->slip = l;
     knock = 0; collide(r); if (knock > 0 && ix && gas && fabsf(f) < 14) r->yaw += ix * 1.3f * dt;                 // nose to a wall: steering walks it round
     r->ding = mx(0, r->ding - dt); r->shake *= 1 - mn(1, dt * 6); if (knock > 7 && r->ding <= 0) { r->ding = .35f; r->shake = mn(1, knock / 40); sfx(SFX_CRASH); }
-    r->y = zone(fl(r->x / AVE), fl(r->z / ST)) == Z_PARK ? .7f : ROAD_Y; r->y += r->hy; r->honk = mx(0, r->honk - dt);
+    r->y = ROAD_Y + r->hy; r->honk = mx(0, r->honk - dt);
     float roll = clampf(r->steer * f * .0022f + l * .006f, -.13f, .13f), pitch = clampf((f - f0) / mx(dt, .01f) * .0011f, -.06f, .05f); r->rv += ((roll - r->roll) * 90 - r->rv * 11) * dt; r->roll += r->rv * dt; r->pitch += (pitch - r->pitch) * mn(1, dt * 7); r->wheel += f * dt * 1.4f; if (fabsf(r->wheel) > 600) r->wheel = 0;
     // rubber: a trail from the back wheels while they slide
     r->rub = r->hy > .3f ? false : fabsf(l) > 6 || (slide && fabsf(f) > 12) || (brake && f > 24); r->squeal = mx(0, r->squeal - dt); if (r->rub && r->squeal <= 0 && fabsf(l) > 7) { r->squeal = .5f; sfx(SFX_SKID); }

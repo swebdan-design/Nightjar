@@ -64,11 +64,13 @@ One of each is hidden in the city. A `?` shows on the map when he is near one he
 
 The Pennant and the Bullbat stand on roofs by the two rivers, and are flown in place of the jet. Get out, walk away and press Y, and the jet comes instead; the plane waits where he left it. Luna cannot send those two down.
 
-Luna is the airship. She drifts round the city and is always on the map. Fly close above the roofs and Y lands on her back, or glide down onto it. On deck, Select picks which vehicle is sent down to him where he next lands; that one then waits near him in place of the Dorhawk. In the air close by, R can catch one of her tails.
+Luna is the airship. She drifts round the city and is always on the map. From above her, Y lands on her back, or glide down onto it. On deck, Select picks which vehicle is sent down to him where he next lands; that one then waits near him in place of the Dorhawk. In the air close by, R can catch one of her tails.
+
+From beside or below her, Y flies into Luna: the hatch under her stern drops open and he is taken up into the hangar. It works in the jet, the Pennant, the Bullbat and the Hawkmoth, and on foot from her deck ("Go below"). The hangar is a 1950s garage, with a bar, a jukebox, a club chair and a clock that keeps time. Left and right (or a touch) turn through the jet and every vehicle he has found; the rest are dark shapes with a hint of where to look. Y takes the one on the turntable out: planes and the Hawkmoth fly from the hatch, cars drop under a canopy, and left and right pick the avenue to land on. The jet then waits on her back. B leaves the way he came.
 
 ## The places
 
-Three doors in the city, each an arch on the map. Walk in (or, at the arena, drop onto the roof) and a short card covers the change. Each place has a vehicle that never leaves it, and the jet cannot follow him in. The music, the pages and the ribbon carry on. Y gets on and off, Select goes back to the start, and the way out is the way in.
+Three doors in the city, each with its own sign on the map: a wheel, a board, a peak. Walk up and press Y; the doors slide open, he goes in, and a pair of great doors closes over the picture while the place is made ready. Inside, Y at the doors goes out again. At the arena he can also drop through the roof. The city loops, so a long flight comes round to the same three. Each place has a vehicle that never leaves it, and the jet cannot follow him in. The music, the pages and the ribbon carry on. Y gets on and off, Select goes back to the start, and the way out is the way in.
 
 | | Where | To ride | The point |
 |---|---|---|---|
