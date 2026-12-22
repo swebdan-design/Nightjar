@@ -16,32 +16,43 @@ This bakes the art from `../concept/`, synthesises the instrument samples, and w
 
 | | Flying | On foot |
 |---|---|---|
-| D-pad | Steer | Run, or steer the glide |
-| A | Boost | Jump. Again in the air: open wings, fold wings |
+| D-pad | Steer | Run, or steer the glide or swing |
+| A | Boost | Jump. Again in the air: open wings, fold wings. On a line: jump off |
 | B | Brake | Sprint |
+| R | Next page | Hold: throw a line and swing. Let go on the way up to launch |
+| L | Previous page | Next page |
 | Y | Land and get out | Call the jet, or get in |
 | Select | Drop to the street, or climb | |
 | X | Change ink colours | Change ink colours |
 | Start | Menu | Menu |
 
-Touch: tap the map to set a course, the tower to pick a height (its base is street level), the lever for speed, and drag the ribbon to bend the lead and open the brass. On the Score screen, tap a layer to mute it, or the chord for a new piece.
+The white corners ahead of the jet show where Y will land. Above the streets it prefers a flat roof.
 
-## Synth screen
+The pages (flight, synth, melody, album, mixer, city) sit on the touch screen while the flight goes on above, so the D-pad and buttons always fly and the stylus always tweaks.
 
-From the menu. Tabs for pad, lead, bass and song; everything changes live, and the ribbon plays along.
+## Swinging
 
-- **Pad:** brass, choir or glass. Bright, attack, release, level.
-- **Lead:** saw, flute or square. Bright, glide, vibrato, level.
-- **Bass:** round, pulse or sub. Attack, glide, release, level.
-- **Song:** key, scale and a new song. Tempo, notes, harmony, melody.
+Hold R in the air, or on the ground to jump into it. The line only holds on a straight wall it can really reach, ahead of him and above. Hold the D-pad forward for speed, left or right to turn and to choose a side. Keep R held and he lets go at the top of each arc and throws the next line. Nothing to hold above the rooftops: glide down first.
 
-Without the stylus: L and R change tab, up and down pick a row, left and right change it, A plays a note (or starts a new song on the Song tab).
+## Music pages
+
+- **Synth:** tabs for pad, lead, bass, drums, arpeggio, song and mood. Three sounds and four sliders each; Song adds key, scale and a new song; Mood adds the bass note, whose district sets the style, and a jump to the next part.
+- **Melody:** 16 steps by 8 notes, always in the key of the moment. Tap to place or remove, drag right to hold a note. Four patterns, played alone or in a chain of two or four. The band's own lead can rest or join in.
+- **Album:** ten songs, played on or repeated, and four places for your own (tap Save, then a number).
+- **Mixer:** tap a layer to mute it, or the chord for a new piece.
+
+Drag the ribbon on any of them to bend the lead and open the brass. Settings, melody and songs are kept in `nightjar.sav` on the memory card, written when you change page.
+
+## The street
+
+People part around the pilot, talk, wave when he glides over and hold umbrellas in the rain. Cars obey the lights, stop for him and sound the horn; he can stand on their roofs and ride. Steam vents lift an open coat. Pigeons scatter.
 
 ## How it works
 
 - `arm9/render.c` draws the city in greys with the 3D hardware, captures it, and turns it into two-colour ink in software. 30 frames a second.
-- `arm9/city.c` generates the same city as the concept, from the same hash.
+- `arm9/city.c` generates the same street plan as the concept, from the same hash, with more flat-roofed towers to land on.
 - `arm9/play.c` holds flight, landing and the pilot. `arm9/ui.c` draws the touch screen.
+- `arm9/street.c` runs traffic and crowds; `arm9/album.c` holds the songs and saving.
 - `arm7/main.c` copies channel settings to the sound chip.
 
 ## Music
@@ -50,6 +61,6 @@ The generative composer is HUSH, a private engine, so it is not in this reposito
 
 ## Limits
 
-- Tested in the melonDS core and DeSmuME, not yet on a real DS.
-- Not included: link flight, saving, and the concept's full-colour nights.
+- Tested in the melonDS core, not yet on a real DS.
+- Not included: link flight and the concept's full-colour nights.
 - The jet is a Batwing homage and needs its own design before any release.

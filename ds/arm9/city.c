@@ -43,7 +43,7 @@ Cell *cell(int cx, int cz) {
         if (hashf(cx * 2 + k, z, 1) > g.o.density) continue;
         float r = hashf(cx * 2 + k, z, 2), h = (base[n] + r * r * tall[n]) * g.o.height;
         bool edge = z >= 33 && z <= 46 && (cx == -3 || cx == 2);
-        int t = edge && h < 90 ? 3 : h < 46 ? 1 : hashf(cx, z, 5 + k) < .34f ? 2 : 0;
+        int t = edge && h < 90 ? 3 : h < 46 ? 1 : hashf(cx, z, 5 + k) < .5f ? 2 : 0;
         build(&c->b[c->n++], X + (k ? 16 : -16), Z, 12.5f + hashf(cx, z, 3 + k) * 2.5f, 12 + hashf(cx, z, 7 + k) * 2, h, t);
     }
     return c;

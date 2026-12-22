@@ -4,7 +4,7 @@ static volatile uint32_t frames; static void vbl(void) { frames++; }
 static inline uint32_t ticks(void) { return cpuGetTiming(); }
 int main(void) {
     irqSet(IRQ_VBLANK, vbl); irqEnable(IRQ_VBLANK); DC_FlushAll();
-    render_init(); ui_init(); game_init(); set_tint(0); music_init(); cpuStartTiming(0);
+    render_init(); ui_init(); game_init(); set_tint(0); music_init(); save_init(); cpuStartTiming(0);
     uint32_t last = frames, first = ticks(); (void)first;
     while (1) {
         while (frames - last < 2) swiWaitForVBlank();
@@ -17,11 +17,14 @@ int main(void) {
         scene(&c, g.t); uint32_t e = ticks(); music_pump(); if (frames == last) { while (GFX_STATUS & BIT(27)) if (GFX_VERTEX_RAM_USAGE) break; dbg[19] = GFX_VERTEX_RAM_USAGE; dbg[20] = GFX_POLYGON_RAM_USAGE; }
         uint32_t h = ticks(); ui_draw(); music_pump(); uint32_t i = ticks();
         while (frames == last) swiWaitForVBlank();                 // the capture needs one full refresh
-        uint32_t f = ticks(); ink_pass(); top_rain(g.o.rain, g.t); if (g.screen == SC_MENU) { top_plate(); top_text(89, 178, "Synth Centric", true); } else if (g.screen == SC_FLY && g.p.on) top_text(10, 178, tip(), true);
+        uint32_t f = ticks(); ink_pass(); top_rain(g.o.rain, g.t); if (!g.live) top_plate(); else if (g.p.on) top_text(10, 178, tip(), true);
         music_pump(); uint32_t k = ticks();
         dbg[0] = d; dbg[1] = b - a; dbg[2] = e - b; dbg[3] = k - f; dbg[4] = i - h; dbg[5] = st_polys; dbg[6] = st_verts; dbg[7]++; dbg[8] = (int)g.x; dbg[9] = (int)g.y; dbg[10] = (int)g.z; dbg[11] = g.jet.state; dbg[12] = g.p.on ? g.p.state : -1; if (d > 2) dbg[13]++; if (st_verts > dbg[14]) dbg[14] = st_verts; if ((int32_t)(e - b) > dbg[15]) dbg[15] = e - b; dbg[16] = (int)g.p.x; dbg[17] = (int)g.p.y; dbg[18] = (int)g.p.z; 
 #ifdef PROBE                                                       // frames spent inside a parked jet
         if (g.p.on && g.jet.state == J_PARKED) { float S = sinf(g.jet.yaw), C = cosf(g.jet.yaw), dx = g.p.x - g.jet.x, dz = g.p.z - g.jet.z, lx = fabsf(dx * C - dz * S), lz = dx * S + dz * C; dbg[21]++; if (lx < 10.4f && lz > -6.1f && lz < 7.5f - .65f * lx && fabsf(g.jet.y - 1.7f - g.p.y) < 2) dbg[22]++; }
+#endif
+#ifdef PROBE                                                       // swings thrown, frames swinging, frames where the line does not end on a wall
+        { extern int off_wall(void); static int ps; if (g.p.on && g.p.state == P_SWING) { if (ps != g.p.swings) dbg[29]++; dbg[30]++; dbg[31] += off_wall(); } ps = g.p.on && g.p.state == P_SWING ? g.p.swings : 0; dbg[23] = (int)(hypotf(g.p.vx, g.p.vz) * 10); }
 #endif
         DC_FlushRange((void *)dbg, sizeof dbg);
     }

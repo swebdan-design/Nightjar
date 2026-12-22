@@ -20,11 +20,15 @@ static uint8_t flatfog[16];                                      // 0..255 fog a
 static uint32_t inktab[4][32] __attribute__((section(".dtcm")));
 static u16 *page; static int shown, bg;
 
+static void unpack(const uint8_t *s, volatile uint16_t *d, int n) {              // video memory takes no single bytes, so they go in pairs
+    int at = 0, half = 0; for (int f = 0, bits = 0; at < n; bits--) { if (!bits) { f = *s++; bits = 8; } int len = 1, back = 0, v = 0; if (f >> (bits - 1) & 1) { len = (*s >> 4) + 3; back = ((s[0] & 15) << 8 | s[1]) + 1; s += 2; } else v = *s++;
+        for (; len; len--, at++) { if (back) { int q = at - back; v = (at & 1) && q == at - 1 ? half : d[q >> 1] >> ((q & 1) * 8) & 255; } if (at & 1) d[at >> 1] = half | v << 8; else half = v; } }
+}
 void render_init(void) {
     videoSetMode(MODE_5_3D);
     vramSetBankA(VRAM_A_MAIN_BG_0x06000000); vramSetBankB(VRAM_B_LCD);
     vramSetBankC(VRAM_C_LCD); vramSetBankD(VRAM_D_LCD); vramSetBankE(VRAM_E_LCD);
-    dmaCopyWords(3, tex16_bin, VRAM_C, tex16_bin_size); dmaCopyWords(3, tex4_bin, (uint8_t *)VRAM_C + 0x8000, 0x18000); dmaCopyWords(3, tex4_bin + 0x18000, VRAM_D, tex4_bin_size - 0x18000);
+    unpack(tex16_bin, VRAM_C, TEX16_BYTES); unpack(tex4_bin, VRAM_C + 0x4000, TEX4_SIZE);
     // one 16-colour palette for every step of fog, height band and window state
     for (int f = 0; f < 16; f++) { float fg = fogat(f); flatfog[f] = (uint8_t)(fg * 255);
         for (int l = 0; l < 3; l++) for (int s = 0; s < 2; s++) {
@@ -34,7 +38,7 @@ void render_init(void) {
             p[5] = g5(l == 0 ? fogged(72, fg * .4f) : 250); p[6] = g5(fogged(0, fg)); p[7] = g5(fogged(110, fg * .4f));
             static const float road[] = {.1f, .26f, .3f, .5f, .75f, .9f}; for (int i = 0; i < 6; i++) p[8 + i] = g5(fogged((int)(220 * road[i]), fg));
         } }
-    uint16_t *q = &texpal[PAL16_N * 16]; q[0] = 0; q[1] = 0; q[2] = 0x7FFF; q[3] = 0x7FFF;
+    uint16_t *q = &texpal[PAL16_N * 16]; q[0] = 0; q[1] = 0; q[2] = 0x7FFF; q[3] = 13 * 0x421;
     dmaCopyHalfWords(3, texpal, VRAM_E, sizeof texpal);
     vramSetBankC(VRAM_C_TEXTURE_SLOT0); vramSetBankD(VRAM_D_TEXTURE_SLOT1); vramSetBankE(VRAM_E_TEX_PALETTE);
     glInit();
@@ -71,9 +75,9 @@ void top_text(int x, int y, const char *s, bool plate) {
 }
 static void ln(int x0, int y0, int x1, int y1) { int n = abs(x1 - x0) > abs(y1 - y0) ? abs(x1 - x0) : abs(y1 - y0); if (!n) n = 1; for (int i = 0; i <= n; i++) { int x = x0 + ((x1 - x0) * i * 2 + n * (x1 < x0 ? -1 : 1)) / (2 * n), y = y0 + ((y1 - y0) * i * 2 + n * (y1 < y0 ? -1 : 1)) / (2 * n); for (int k = 0; k < 3; k++) px(x + k, y, 2); } }
 void top_plate(void) {
-    for (int y = 12; y < 84; y++) for (int x = 6; x < 124; x++) page[y * 128 + x] = 0x0101;
+    for (int y = 12; y < 99; y++) for (int x = 6; x < 124; x++) page[y * 128 + x] = 0x0101;
     for (int i = 0; i < WORD_LINES; i++) ln(24 + wordmark[i][0], 20 + wordmark[i][1], 24 + wordmark[i][2], 20 + wordmark[i][3]);
-    ln(24, 72, 72, 72); ln(180, 72, 228, 72); ln(24, 75, 72, 75); ln(180, 75, 228, 75); top_text(87, 70, "City at night", false);
+    ln(24, 72, 72, 72); ln(180, 72, 228, 72); ln(24, 75, 72, 75); ln(180, 75, 228, 75); top_text(89, 70, "City at night", false); top_text(80, 85, "by Synth Centric", false);
 }
 void top_rain(float amount, float t) { int n = (int)(amount * 60), T = (int)(t * 64); for (int i = 0; i < n; i++) { int v = 150 + H16(i, 2, 7) * 130 / 65536, y = ((H16(i, 1, 7) * 230 >> 16) + (T * v >> 6)) % 230 - 20, x = ((H16(i, 3, 7) * 290 >> 16) - (y * 10 >> 6) + 290) % 290; for (int k = 0; k < 8; k++) if ((y + k) & 1) px(x - (k >> 2), y + k, 2); } }
 
@@ -164,6 +168,28 @@ static void pilot(const Cam *c) {
     else { int fr = p->pose == POSE_RUN ? 1 + ((int)(p->ph * 8) & 7) : p->pose; tex2(S_MAN + (fr * 8 + d) * 1024, 3, 3); bill(U(p->x), U(p->y) - 6, U(p->z), w, h, 64, 64); }
 }
 
+// the line, from his hand to the wall: a white cord with an ink edge, the same thickness on screen all the way
+static void cord(const Pilot *p) {
+    float s_ = sinf(p->yaw), c_ = cosf(p->yaw), hx = p->x + c_ * .34f, hy = p->y + 2.85f, hz = p->z - s_ * .34f, k = p->line; int X[7], Y[7], Z[7]; for (int i = 0; i < 7; i++) { float t_ = i / 6.0f * k, sag = (1 - k) * sinf(i * 1.9f) * 1.6f; X[i] = U(hx + (p->ax - hx) * t_); Y[i] = U(hy + (p->ay - hy) * t_ + sag); Z[i] = U(hz + (p->az - hz) * t_); }
+    poly_id(48, 31); notex(255); for (int i = 0; i < 6; i++) { int x[4], y[4], z[4]; for (int e = 0; e < 2; e++) { int j = i + e, f = (int)(((int64_t)(X[j] - camx) * fx + (int64_t)(Z[j] - camz) * fz) >> 12), w = f < 64 ? 1 : 1 + f / 112; int ex = rx * w >> 12, ez = rz * w >> 12; x[e * 2] = X[j] - ex; x[e * 2 + 1] = X[j] + ex; y[e * 2] = Y[j] + w / 2; y[e * 2 + 1] = Y[j] - w / 2; z[e * 2] = Z[j] - ez; z[e * 2 + 1] = Z[j] + ez; } V(x[0], y[0], z[0]); V(x[1], y[1], z[1]); V(x[3], y[3], z[3]); V(x[2], y[2], z[2]); COUNT(1); }
+    if (k >= 1) { poly_id(49, 31); block(X[6], Y[6] - 14, Z[6], 28, 28, 255); }                             // the hold on the wall
+}
+static void folk_quad(int x, int y, int z, int w, int h, int tu, int tv, bool flip) { int dx = rx * w >> 13, dz = rz * w >> 13, a = flip ? tu * 16 : 0, b = tu * 16 - a; T(a, tv * 16); V(x - dx, y, z - dz); T(a, 0); V(x - dx, y + h, z - dz); T(b, 0); V(x + dx, y + h, z + dz); T(b, tv * 16); V(x + dx, y, z + dz); COUNT(1); }
+static void person(const Person *p, const Cam *c) {
+    int x = U(p->x), z = U(p->z), f = see(x, z, 48); if (f < U(5) || f > U(90)) return; int q = ((int)((p->yaw - c->yaw) * (2 / PI_F) + 100.5f)) & 3, d = q == 3 ? 1 : q; poly_id(60 + (p->id & 1), 31);
+    tex2(S_FOLK + (p->type * 15 + d * 5 + p->frame) * 512, 2, 3); folk_quad(x, 10, z, 60, 119, 32, 64, q == 3); if (g.o.rain > .05f && p->type != 4 && p->frame != 4 && (p->id & 12)) { tex2(S_BROLLY, 2, 1); folk_quad(x - (fx >> 10), 92, z - (fz >> 10), 74, 34, 32, 16, false); }
+}
+// a vehicle: cut-out sides, a lofted roofline, nose and tail
+static void vehicle(const Car *k, int f) {
+    const CarShape *s = &car_shape[k->type]; int x = U(car_x(k)), z = U(k->z), d = k->dir, base = S_CAR + k->type * 1024, W = s->W, y0 = 12; poly_id(next_id(f), 31);
+    int sd = camx > x ? 1 : -1, X = x + sd * W; tex2(base, 3, 2); T(0, 512); V(X, y0, z - d * s->L); T(0, 0); V(X, y0 + s->H, z - d * s->L); T(1024, 0); V(X, y0 + s->H, z + d * s->L); T(1024, 512); V(X, y0, z + d * s->L); COUNT(1);
+    if (f < U(60)) { X = x - sd * W; tex2(base, 3, 2); T(0, 512); V(X, y0, z - d * s->L); T(0, 0); V(X, y0 + s->H, z - d * s->L); T(1024, 0); V(X, y0 + s->H, z + d * s->L); T(1024, 512); V(X, y0, z + d * s->L); COUNT(1); }
+    bool nose = (camz - z) * d > 0; int ze = z + (nose ? d : -d) * s->L, h = s->p[nose ? 5 : 0][1]; tex2(base + (nose ? 512 : 768), 2, 2); T(0, 512); V(x - W, y0, ze); T(0, 0); V(x - W, y0 + h, ze); T(512, 0); V(x + W, y0 + h, ze); T(512, 512); V(x + W, y0, ze); COUNT(1);
+    static const uint8_t tone[4][5] = {{230, 20, 255, 20, 235}, {96, 16, 120, 16, 104}, {170, 230, 200, 16, 235}, {70, 96, 96, 96, 90}};
+    for (int i = 0; i < 5; i++) { int za = z + d * s->p[i][0], zb = z + d * s->p[i + 1][0], ya = y0 + s->p[i][1], yb = y0 + s->p[i + 1][1]; if ((int64_t)(camy - ya) * abs(zb - za) - (int64_t)(yb - ya) * ((zb > za ? camz - za : za - camz)) <= 0) continue; notex(tone[k->type][i]); V(x - W, ya, za); V(x - W, yb, zb); V(x + W, yb, zb); V(x + W, ya, za); COUNT(1); }
+    if (!k->type) block(x, y0 + 70, z - d * 14, 34, 17, 255);
+    if (f < U(100)) { poly_id(44 + (k->ave & 3), 9); notex(255); int n = z + d * (s->L + 8), e = n + d * U(9); V(x - W, 15, n); V(x - W - 40, 15, e); V(x + W + 40, 15, e); V(x + W, 15, n); COUNT(1); }
+}
 static Bld *list[420]; static int16_t lnext[420], head[84], ldist[420];
 static void ground_quad(int texo, int sx, int sy, int pal, int x0, int x1, int z0, int z1, int y, int u, int v, bool turn) {
     tex(texo, sx, sy, pal); if (!turn) { T(0, 0); V(x0, y, z0); T(0, v); V(x0, y, z1); T(u, v); V(x1, y, z1); T(u, 0); V(x1, y, z0); } else { T(0, 0); V(x0, y, z0); T(0, v); V(x1, y, z0); T(u, v); V(x1, y, z1); T(u, 0); V(x0, y, z1); } COUNT(1);
@@ -179,9 +205,17 @@ void scene(const Cam *c, float t) {
         float k = 8 * 4096, m[9] = {cy * cr - sy * sp * sr, -sy * sp * cr - cy * sr, -sy * cp, cp * sr, cp * cr, -sp, -sy * cr - cy * sp * sr, -cy * sp * cr + sy * sr, -cy * cp};
         float px = c->x - ox / 32.0f, py = c->y, pz = c->z - oz / 32.0f; int32_t q[12]; for (int i = 0; i < 9; i++) q[i] = (int)(m[i] * k); for (int i = 0; i < 3; i++) q[9 + i] = (int)(-(px * m[i] + py * m[3 + i] + pz * m[6 + i]) * 256); for (int i = 0; i < 12; i++) MATRIX_LOAD4x3 = q[i]; }
     int cx = fl(c->x / AVE), cz = fl(c->z / ST), Rx = fogfar / U(AVE) + 1, Rz = fogfar / U(ST) + 1; bool low = c->y < 95; const int A = U(AVE), S = U(ST);
-    // rivers, park, roads: one block at a time, each with its own step of fog
-    poly_id(0, 31);
-    for (int j = cz - Rz; j <= cz + Rz; j += 4) for (int i = cx - Rx; i <= cx + Rx; i++) if (zone(i, 0) == Z_RIVER) { int f = see(i * A + A / 2, j * S + 2 * S, U(120)); if (f < 0) continue; int w = (int)(t * 40) & 511; tex(T_WATER, 2, 2, FOGPAL(step_of(f), 0)); T(0, w); V(i * A, 0, j * S); T(256, w); V(i * A + A, 0, j * S); T(256, w + 1024); V(i * A + A, 0, (j + 4) * S); T(0, w + 1024); V(i * A, 0, (j + 4) * S); COUNT(1); }
+    // land and water: 100-unit tiles on a fixed grid, hazed at every corner so neighbours always match
+    poly_id(0, 31); GFX_TEX_FORMAT = 0;
+    { static uint8_t hz_[24][28]; int j0 = fl(c->z / 100) - 7, i0 = cx - 7;
+      for (int j = 0; j < 16; j++) for (int i = 0; i < 16; i++) { int dx = (i0 + i) * A - camx, dz = (j0 + j) * U(100) - camz; int d = (int)(((int64_t)dx * fx + (int64_t)dz * fz) >> 12), k = (d -= U(100)) < 0 ? 0 : d >= fogfar - U(100) ? 255 : (d << 8) / (fogfar - U(100)); hz_[j][i] = k * (512 - k) >> 8 > 255 ? 255 : k * (512 - k) >> 8; }
+#define TONE(j, i, B) do { int k = (B) + ((220 - (B)) * hz_[j][i] >> 8); GFX_COLOR = (k >> 3) * 0x421; } while (0)
+      for (int j = 0; j < 15; j++) for (int i = 0; i < 15; i++) { int X = i0 + i, q = X >= -2 && X < 2 ? Z_PARK : zone(X, 0); if (q != Z_RIVER && q != Z_BOROUGH) continue; int x0 = X * A, z0 = (j0 + j) * U(100); if (see(x0 + A / 2, z0 + U(50), U(142)) < 0) continue; int B = q == Z_RIVER ? 52 : 84;
+          TONE(j, i, B); V(x0, 0, z0); TONE(j + 1, i, B); V(x0, 0, z0 + U(100)); TONE(j + 1, i + 1, B); V(x0 + A, 0, z0 + U(100)); TONE(j, i + 1, B); V(x0 + A, 0, z0); COUNT(1);
+          if (q == Z_RIVER && (X == -11 || X == 10 || X == -8 || X == 7)) { int bx = X == -11 || X == 7 ? x0 : x0 + A; TONE(j, i, 20); V(bx, 0, z0); V(bx, 70, z0); TONE(j + 1, i, 20); V(bx, 70, z0 + U(100)); V(bx, 0, z0 + U(100)); COUNT(1); } }        // the embankment
+      // glints: short dashes that ride the swell and fade into the haze
+      for (int sd = -1; sd < 2; sd += 2) if (fabsf(c->x - sd * 900) < 420) { int gz = fl(c->z / 13), n = 0; for (int q = 0; q <= 60 && n < 120; q++) { int j = q & 1 ? (q + 1) >> 1 : -(q >> 1); for (int k = 0; k < 9; k++) { int h = H16(gz + j, k + sd * 20, 71); if (h > FR(.72)) continue; int x = U(sd * 900 - 200 + k * 44) + (h & 1023), z = (gz + j) * 416 + (h >> 4 & 255), f = see(x, z, 128); if (f < 32 || f > U(330)) continue; float w = sinf(t * 1.4f + h * .013f) + .35f; if (w <= 0) continue;
+          int L = (int)(w * (60 + (h & 63) + (f >> 6))), v = 250 - f * 40 / U(330), Zw = 5 + (f >> 8), px_ = rx * L >> 12, pz_ = rz * L >> 12, qx = fx * Zw >> 12, qz = fz * Zw >> 12; GFX_COLOR = (v >> 3) * 0x421; V(x - px_ - qx, 4, z - pz_ - qz); V(x - px_ + qx, 4, z - pz_ + qz); V(x + px_ + qx, 4, z + pz_ + qz); V(x + px_ - qx, 4, z + pz_ - qz); COUNT(1); n++; } } } }
     for (int j = cz - Rz; j <= cz + Rz; j++) { int zm = imod(j, LOOP); if (zm < 34 || zm >= 46) continue; for (int i = -2; i < 2; i++) { int f = see(i * A + A / 2, j * S + S / 2, U(60)); if (f < 0) continue; notex(fl8(20, step_of(f))); flatq(i * A, (i + 1) * A, j * S, (j + 1) * S, 14); } }
     poly_id(1, 31);
     if (low) for (int j = cz - 5; j <= cz + 6; j++) for (int i = cx - 4; i <= cx + 4; i++) { if (i < -7 || i > 6 || (i >= -2 && i < 2 && imod(j, LOOP) > 34 && imod(j, LOOP) < 46)) continue; int f = see(i * A + A / 2, j * S, U(62)); if (f < 0) continue; ground_quad(T_STREET, 3, 5, FOGPAL(step_of(f), 0), i * A, (i + 1) * A, j * S - U(11), j * S + U(11), 7, 64 * 16, 256 * 16, true); }
@@ -197,7 +231,7 @@ void scene(const Cam *c, float t) {
         for (int k = 0; k < b->np; k++) { Part p = b->p[k]; poly_id(next_id(dist), 31);
             if (!p.y0 && f < U(210) && p.y1 > U(26) && p.n == 4) { Part q = p; q.y1 = U(22); int top = camy; if (camy > q.y1) camy = q.y1; frustum(&q, s, 2); camy = top; p.y0 = U(22); }
             frustum(&p, s, 0); }
-        if (b->type == 2 && f < U(300) && camy > b->h) { int X = b->x - (b->w >> 2), y = b->h + 5, r = U(8.6f), w = 22; poly_id(next_id(0), 31); notex(255); flatq(X - r, X - r + w, b->z - r, b->z + r, y); flatq(X + r - w, X + r, b->z - r, b->z + r, y); if (f < U(150)) { flatq(X - r, X + r, b->z - r, b->z - r + w, y); flatq(X - r, X + r, b->z + r - w, b->z + r, y); flatq(X - 16, X + 16, b->z - U(4), b->z + U(4), y); } }
+        if ((b->type == 2 || b->type == 1) && f < U(b->type == 2 ? 300 : 150) && camy > b->h) { bool lo = b->type == 1; int X = b->x - (b->w >> 2), Y = b->z - (lo ? 80 : 0), y = b->h + 5, r = lo ? U(5) : U(8.6f), w = lo ? 14 : 22; poly_id(next_id(0), 31); notex(255); flatq(X - r, X - r + w, Y - r, Y + r, y); flatq(X + r - w, X + r, Y - r, Y + r, y); if (f < U(150)) { flatq(X - r, X + r, Y - r, Y - r + w, y); flatq(X - r, X + r, Y + r - w, Y + r, y); flatq(X - 16, X + 16, Y - U(4), Y + U(4), y); } }
         if (low && f < U(230) && b->type < 6) { // shopfronts and hanging signs
             int xi = b->x >> 5, zi = (b->z + S / 2) / S, a = b->w + 10, d = b->d + 10, top = U(8), tone = H16(xi, zi, 21) >> 14, pal = FOGPAL(s, tone == 0 ? 0 : 1); poly_id(near_id, 31); tex(T_SHOP, 3, 3, pal);
             int ua = (a * 2) * 7 >> 1, ud = (d * 2) * 7 >> 1;
@@ -206,6 +240,7 @@ void scene(const Cam *c, float t) {
             if (f < U(190) && H16(xi, zi, 22) < FR(.62)) { int side = imod(b->x, A) < A / 2 ? -1 : 1, X = b->x + side * a, id = H16(xi, zi, 23) * N_SIGN >> 16, Hh = sign_len[id] * 99, Z = b->z + ((H16(xi, zi, 24) - 32768) * d >> 16), x0 = side > 0 ? X : X - 115, x1 = x0 + 115; bool fl_ = camz >= Z; poly_id(58 + (id & 1), 31); tex2(S_SIGN + id * 256, 1, 3); int uL = fl_ ? 256 : 0, uR = 256 - uL; T(uL, 1024); V(x0, U(9), Z); T(uL, 0); V(x0, U(9) + Hh, Z); T(uR, 0); V(x1, U(9) + Hh, Z); T(uR, 1024); V(x1, U(9), Z); COUNT(1); } }
     }
 full:
+    if (g.live && !g.p.on && g.jet.state == J_FLY && !g.autop) { static int n; if (!(n++ & 7)) aim_at(&g.aim); int X = U(g.aim.x), Z = U(g.aim.z), y = U(g.aim.y) + 12, r = U(8.5f) + (int)(sinf(t * 6) * 16), w = 20, l = U(3); if (see(X, Z, U(9)) >= 0) { poly_id(62, 31); notex(255); for (int a = -1; a < 2; a += 2) for (int b = -1; b < 2; b += 2) { int px = X + a * r, pz = Z + b * r; flatq(a < 0 ? px : px - l, a < 0 ? px + l : px, pz - w / 2, pz + w / 2, y); flatq(px - w / 2, px + w / 2, b < 0 ? pz : pz - l, b < 0 ? pz + l : pz, y); } flatq(X - 16, X + 16, Z - 16, Z + 16, y); } }
     // suspension bridges
     { float bx, bz, hw; for (int sd = -1; sd < 2; sd += 2) if (fabsf(c->x - sd * 900) < 760 && (deck_near(sd * 900, c->z, &bx, &bz, &hw), fabsf(bz - c->z) < 560) && see(U(bx), U(bz), U(260)) >= 0) { int f = U(fabsf(bz - c->z)), s = step_of(f > fogfar ? fogfar : f), id = next_id(f); poly_id(id, 31); box(U(bx), U(bz), U(220), U(5), U(22), U(25), M_TRIM, s, 0, 40);
         for (int k = -1; k < 2; k += 2) { int X = U(bx + k * 101); poly_id(next_id(f), 31); for (int e = -4; e <= 4; e += 8) box(X, U(bz) + e * 32, U(3.2f), U(1.6f), 0, U(66), M_WALL, s, 1, 0); box(X, U(bz), U(3.8f), U(6), U(60), U(68), M_TRIM, s, 0, 40); }
@@ -213,17 +248,18 @@ full:
 
     if (low) {
         for (int i = cx - 1; i <= cx + 2; i++) if (i > -7 && i < 7) { float X = i * AVE;
-            for (int d = -1; d < 2; d += 2) { float sp_ = d < 0 ? -19 : 16; int sl = fl((c->z - t * sp_) / 34);
-                for (int k = -6; k <= 6; k++) { int slot = sl + k; if (H16(slot, i + d * 9, 13) < FR(.25) || st_verts > VMAX) continue; float Z = slot * 34 + t * sp_ + hashf(slot, i, 11) * 16, L = X + d * (H16(slot, i, 12) < 32768 ? 2.2f : 6.4f); int lx = U(L), lz = U(Z), f = see(lx, lz, U(6)); if (f < 0 || abs(lz - camz) > U(230) || (g.p.on && abs(lx - camx) + abs(lz - camz) < U(17))) continue;
-                    bool cab = H16(slot, i, 14) < FR(.55); int s = step_of(f), body = cab ? 255 : 88; poly_id(next_id(f), 31); box(lx, lz, U(1.35f), U(3.3f), U(.7f), U(1.8f), 3, s, 0, body - 28); box(lx, lz, U(1.1f), U(1.5f), U(1.8f), U(2.9f), 3, s, 0, body / 3);
-                    if (f < U(150)) for (int e = -27; e <= 27; e += 54) block(lx + e, U(1), lz - U(3.4f), 18, 18, d > 0 ? 72 : 255); if (cab) block(lx, U(2.9f), lz, 29, 15, 255); } }
-            for (int j = cz - 3; j <= cz + 4; j++) for (int d = -1; d < 2; d += 2) { if (zone(d < 0 ? i - 1 : i, j) == Z_RIVER || st_verts > VMAX) continue; int x = U(X) + d * U(13.5f), z = j * S + U(13), f = see(x, z, U(6)); if (f < 0 || f > U(190)) continue; int s = step_of(f); poly_id(60, 31); block(x, 13, z, 10, U(9), fl8(110, s)); notex(fl8(110, s)); V(x, U(9), z); V(x - d * U(2.5f), U(9.6f), z); V(x - d * U(2.5f), U(9.9f), z); V(x, U(9.4f), z); COUNT(1); block(x - d * U(2.5f), U(9), z, 42, 23, 255); }
-            if (i >= cx && i <= cx + 1) for (int d = -1; d < 2; d += 2) for (int k = -8; k <= 8; k++) { float sp_ = (hashf(k & 7, i, 31) - .5f) * 5; int slot = fl((c->z - t * sp_) / 8) + k; if (H16(slot, i + d * 5, 34) < FR(.35) || st_verts > VMAX) continue; float Z = slot * 8 + t * sp_ + hashf(slot, i, 32) * 5; int x = U(X + d * (14.6f + hashf(slot, i, 33) * 2.8f)), z = U(Z), f = see(x, z, 64); if (f < 0 || f > U(90) || zone(d < 0 ? i - 1 : i, fl(Z / ST)) == Z_RIVER) continue; bool br = g.o.rain > .05f && H16(slot, i, 36) < FR(.75); poly_id(61, 31); tex2(S_BODY + br * 128, 1, 2); bill(x, 13, z, 70, 115, 16, 32); }
+            for (int j = cz - 3; j <= cz + 4; j++) for (int d = -1; d < 2; d += 2) { if (zone(d < 0 ? i - 1 : i, j) == Z_RIVER || st_verts > VMAX) continue; int x = U(X) + d * U(13.5f), z = j * S + U(13), f = see(x, z, U(6)); if (f < 0 || f > U(190)) continue; int s = step_of(f); poly_id(60, 31); block(x, 13, z, 10, U(9), fl8(110, s)); notex(fl8(110, s)); V(x, U(9), z); V(x - d * U(2.5f), U(9.6f), z); V(x - d * U(2.5f), U(9.9f), z); V(x, U(9.4f), z); COUNT(1); block(x - d * U(2.5f), U(9), z, 42, 23, 255);
+                if (f < U(130)) { bool red = light_red(i, j); int sx = X * 32 + d * U(12), sz = z; block(sx, U(5.6f), sz, 34, 76, 24); poly_id(next_id(0), 31); block(sx, red ? U(7) : U(5.8f), sz - 3, 18, 18, 255); } }
         }
         for (int i = cx - 2; i <= cx + 2; i++) for (int j = cz - 5; j <= cz + 5; j++) if (zone(i, j) == Z_PARK) for (int k = 0; k < 4; k++) { float X = (i + .24f + hashf(i * 4 + k, j, 51) * .52f) * AVE, Z = (j + hashf(i * 4 + k, j, 52)) * ST; int f = see(U(X), U(Z), U(6)); if (f < 0 || st_verts > VMAX || (g.jet.state != J_FLY && fabsf(X - g.jet.to.x) + fabsf(Z - g.jet.to.z) < 18)) continue; float Hh = 9 + hashf(i * 4 + k, j, 53) * 7; int s = step_of(f); Part a = {U(X), U(Z), 16, 16, 13, 13, 0, U(Hh * .4f), 4, M_TRIM}, b = {U(X), U(Z), U(3.4f), U(3.4f), U(.6f), U(.6f), U(Hh * .3f), U(Hh), 4, M_TRIM}; poly_id(next_id(f), 31); frustum(&a, s, 0); frustum(&b, s, 0); }
+        for (int i = 0; i < N_CAR; i++) if (cars[i].on && st_verts < VMAX) { int f = see(U(car_x(&cars[i])), U(cars[i].z), U(7)); if (f >= 0 && f < U(230)) vehicle(&cars[i], f); }
+        for (int i = 0; i < n_folk && st_verts < VMAX; i++) person(&folk[i], c);
+        for (int i = cx; i <= cx + 1; i++) for (int j = cz - 1; j <= cz + 2; j++) if (i > -7 && i < 7) { int h = H16(i, j, 81), d = h & 1 ? 1 : -1; if (zone(d < 0 ? i - 1 : i, j) == Z_RIVER) continue;
+            if (h < FR(.4)) for (int k = 0; k < 5; k++) { float bx = i * AVE + d * (15 + (h >> (k + 1) & 7) * .5f), bz = j * ST + 30 + k * 1.7f, qx = g.p.on ? g.p.x : g.x, qy = g.p.on ? g.p.y : g.y, qz = g.p.on ? g.p.z : g.z, dx = bx - qx, dz = bz - qz, R = g.p.on ? 9 : 30, D = sqrtf(dx * dx + dz * dz) + (qy > 20 ? 99 : 0), up = R - D; int fr = 2; if (up > 0) { bx += dx / (D + .1f) * up * .8f; bz += dz / (D + .1f) * up * .8f; fr = (int)(t * 12 + k) & 1; } else up = 0; int X = U(bx), Z = U(bz), f = see(X, Z, 32); if (f < 0 || f > U(70)) continue; poly_id(61, 31); tex2(S_BIRD + fr * 64, 1, 1); bill(X, 13 + U(up * 1.1f), Z, 32, 32, 16, 16); }                             // pigeons
+            else if (h > FR(.86)) { int X = i * A + d * U(17.5f), Z = j * S + U(34), f = see(X, Z, 64); if (f >= 0 && f < U(110)) { poly_id(59, 31); tex2(S_CART, 2, 2); bill(X, 13, Z, 100, 96, 32, 32); } } }
         // steam, see-through
         for (int i = cx; i <= cx + 1; i++) for (int j = cz - 1; j <= cz + 3; j++) if (i > -7 && i < 7 && H16(i, j, 41) < FR(.45) && see(i * A + U(9), j * S + 128, 64) >= 0) for (int k = 0; k < 4; k++) { float a = t * .35f + k * .25f; a -= fl(a); poly_id(40 + k, 1 + (int)(12 * (1 - a))); block(i * A + U(9 + sinf(k * 2.4f + t) * a * 2.5f), U(.5f + a * 13), j * S + 128, U(1.5f + a * 4.5f), U(1.4f + a * 2.6f), 255); }
     }
-    if (g.screen == SC_FLY) { const Jet *j = &g.jet; bool out = j->state != J_FLY; jet(out ? j->x : g.x, out ? j->y : g.y, out ? j->z : g.z, out ? j->yaw : g.yaw, out ? j->pitch : g.pitch, out ? j->roll : g.roll, out ? j->boost : g.boost, j->state == J_PARKED, out && j->gear); if (g.p.on) pilot(c); }
+    if (g.live) { const Jet *j = &g.jet; bool out = j->state != J_FLY; jet(out ? j->x : g.x, out ? j->y : g.y, out ? j->z : g.z, out ? j->yaw : g.yaw, out ? j->pitch : g.pitch, out ? j->roll : g.roll, out ? j->boost : g.boost, j->state == J_PARKED, out && j->gear); if (g.p.on) { if (g.p.state == P_SWING) cord(&g.p); pilot(c); } }
     GFX_FLUSH = GL_WBUFFERING;
 }

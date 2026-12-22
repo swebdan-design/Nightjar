@@ -17,15 +17,26 @@ typedef struct { float height, density, fog, rain; } Opts;
 typedef struct { float x, y, z, yaw, pitch, roll; } Cam;
 typedef struct { float x, y, z, yaw; bool pad; } Spot;
 enum { J_FLY, J_COMING, J_PARKED };
-enum { P_GROUND, P_AIR, P_GLIDE };
-enum { POSE_IDLE, POSE_RUN, POSE_JUMP = 9, POSE_FALL, POSE_LAND, POSE_CALL, POSE_GLIDE };
+enum { P_GROUND, P_AIR, P_GLIDE, P_SWING };
+enum { POSE_IDLE, POSE_RUN, POSE_JUMP = 9, POSE_FALL, POSE_LAND, POSE_CALL, POSE_SWING, POSE_SWING2, POSE_GLIDE };
 typedef struct { int state; float x, y, z, yaw, roll, pitch, boost; bool gear; float t, a, b, c, top; float fx, fy, fz; Spot to; } Jet;
-typedef struct { bool on; int state, pose; float x, y, z, vx, vy, vz, yaw, cam, ph, bank, coy, land, call, wet, cd, up, tl, gs, sink; float sx, sy, sz; } Pilot;
-enum { SC_FLY, SC_SCORE, SC_SYNTH, SC_TUNE, SC_MENU, N_MENU = SC_MENU };
-enum { TAB_PAD, TAB_LEAD, TAB_BASS, TAB_SONG };
-typedef struct { uint8_t sound[3]; int8_t key, mode; float v[4][4]; } Synth;         // sliders 0..1, by tab; key 0..11, mode -1 is automatic
+typedef struct { bool on; int state, pose; float x, y, z, vx, vy, vz, yaw, cam, ph, bank, coy, land, call, wet, cd, up, tl, gs, sink; float sx, sy, sz; int ride, said; float sayt; const char *say; float ax, ay, az, vx_, vz_, len, want, line, again, miss, hung; int side, swings; } Pilot;      // a: where the line holds. v_: the pivot he turns about
+typedef struct { bool on; int8_t ave, dir; uint8_t type, lane; float z, v, wait; } Car;
+typedef struct { float x, z, yaw, near; int type, id, frame; } Person;
+#define N_CAR 26
+#define N_FOLK 48
+enum { SFX_HORN, SFX_COO = 8, SFX_STEAM, SFX_LINE, SFX_LAUNCH };
+enum { SC_FLY, SC_SYNTH, SC_SEQ, SC_ALBUM, SC_SCORE, SC_TUNE, SC_MENU, N_MENU = SC_MENU };
+enum { TAB_PAD, TAB_LEAD, TAB_BASS, TAB_DRUM, TAB_ARP, TAB_SONG, TAB_MOOD, N_TAB };
+typedef struct { uint8_t sound[5]; int8_t key, mode; uint8_t style, drone; float v[N_TAB][4]; } Synth;  // sliders 0..1, by tab; key 0..11, mode -1 is automatic; style 0 follows the city
+#define N_VOX 5
+typedef struct { uint8_t on, sound, slow, bars, cur, oct, solo, n[4][16]; } Seq;                         // cells: 0 rest, 1..8 step of the scale, | 0x80 held from the cell before
+#define N_SONG 10
+#define N_SLOT 4
+typedef struct { uint32_t used, seed; Synth syn; Seq seq; } Slot;
+typedef struct { const char *name; uint32_t seed; uint8_t sound[5]; int8_t key, mode; uint8_t style, drone, v[N_TAB][4], theme[16], sound_theme, slow, has_theme; } Song;
 typedef struct {
-    int screen, sel, tint, tab, row; Synth syn; Opts o; float x, y, z, yaw, pitch, roll, speed, throttle, t, cam, bend, swell, altT, idle, cd, M, mix;
+    int screen, sel, tint, tab, song; Synth syn; Seq seq; float songt; bool live, roll_on, arm; Spot aim; Opts o; float x, y, z, yaw, pitch, roll, speed, throttle, t, cam, bend, swell, altT, idle, cd, M, mix;
     bool has_way, autop, touch, street, boost, has_alt; float wx, wz; Cam eye; Jet jet; Pilot p; bool mute[6];
 } Game;
 extern Game g;
@@ -45,6 +56,16 @@ int zone(int cx, int cz);
 Cell *cell(int cx, int cz);
 void city_reset(void);
 int deck_near(float x, float z, float *cx, float *cz, float *hw);     // bridge deck
+// street.c
+extern Car cars[N_CAR]; extern Person folk[N_FOLK]; extern int n_folk;
+void traffic(float dt, float px, float pz);
+void crowd(float px, float pz);
+float car_x(const Car *c);
+int car_at(float x, float z, float pad, float *top);
+bool light_red(int ave, int j);
+bool vent(int i, int j);
+float vent_lift(float x, float y, float z);
+const char *chatter(const Person *p);
 // render.c
 void render_init(void);
 void scene(const Cam *cam, float t);
@@ -66,17 +87,36 @@ bool hint_busy(void);
 void rooftop(void);
 void pilot_button(void);
 void go_street(bool on);
+bool aim_at(Spot *s);                                           // where Y would land
+// album.c
+const char *song_name(int i);
+const uint8_t *song_theme(void);
+int song_theme_sound(void);
+bool song_theme_slow(void);
+void song_play(int i);
+void album_step(float dt);
+void save_init(void);
+void save_now(void);
+bool slot_used(int i);
+void slot_save(int i);
+void slot_load(int i);
 // ui.c
 void ui_init(void);
 void ui_draw(void);
 void ui_touch(int x, int y, bool first);
-void synth_pick(int i, int step);
 // music.c, or the private HUSH build
 void music_init(void);
+void sfx(int kind);
 void music_pump(void);
 void music_world(void);
 void music_mute(int layer, bool m);
 void music_reseed(void);
+uint32_t music_seed(void);
+void music_set_seed(uint32_t s);
+void music_next_part(void);
+void music_note(int step);                                      // sound a melody note, 1..8
+int music_pos(void);                                            // melody cell playing, or -1
+const char *music_step_name(int step);
 void music_try(int tab);                                        // sound one note
 int music_level(int layer);                                     // 0..16
 const char *music_chord(void);
