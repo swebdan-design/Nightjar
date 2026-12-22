@@ -44,14 +44,22 @@ enum { TAB_PAD, TAB_LEAD, TAB_BASS, TAB_DRUM, TAB_ARP, TAB_SONG, TAB_MOOD, N_TAB
 typedef struct { uint8_t sound[5]; int8_t key, mode; uint8_t style, drone; float v[N_TAB][4]; } Synth;  // sliders 0..1, by tab; key 0..11, mode -1 is automatic; style 0 follows the city
 #define N_VOX 5
 typedef struct { uint8_t on, sound, slow, bars, cur, oct, solo, n[4][16]; } Seq;                         // cells: 0 rest, 1..8 step of the scale, | 0x80 held from the cell before
-#define N_SONG 10
+#define N_SONG 14
 #define N_SLOT 4
 typedef struct { uint32_t used, seed; Synth syn; Seq seq; } Slot;
 typedef struct { const char *name; uint32_t seed; uint8_t sound[5]; int8_t key, mode; uint8_t style, drone, v[N_TAB][4], theme[16], sound_theme, slow, has_theme; } Song;
 typedef struct {
     int screen, sel, tint, tab, song; Synth syn; Seq seq; float songt; bool live, roll_on, arm; Spot aim; Opts o; float x, y, z, yaw, pitch, roll, speed, throttle, t, cam, bend, swell, altT, idle, cd, M, mix;
-    bool has_way, autop, touch, street, boost, has_alt; float wx, wz; Cam eye; Jet jet; Pilot p; Ride ride; Berth fleet[N_VEH]; Luna luna; int mine, last; bool order; bool mute[6];
+    bool has_way, autop, touch, street, boost, has_alt; float wx, wz; Cam eye; Jet jet; Pilot p; Ride ride; Berth fleet[N_VEH]; Luna luna; int mine, last, place; bool order; bool mute[6];
 } Game;
+typedef struct { int nf, nv, np, nc; int16_t *v, *ch; uint16_t *f; uint8_t *t, *id; } Mesh;           // a packed model: np poses of nv corners, nf faces, nc patches
+// ---- the places to play
+enum { R_GROUND, R_AIR, R_GRIND, R_CRASH };
+typedef struct { bool on, wheel, fakie, side, clock, seen; int kind, state, trick, combo, mult, last, rail; float x, y, z, vx, vy, vz, yaw, pitch, roll, f, steer, spin, turned, flipped, flipa, shove, crouch, sq, bal, wt, rt, spun, air, tt, link, again, t, jx, jz, jump, lap, lastlap, round, early, a, a0, q0, sayt; const char *say; } Rider;
+typedef struct { bool ready, roof, notes; int next, shut, own; float wait, ox, oz, lx, ly, lz, cx, cy, cz; uint32_t held, down; Mesh scene, rider; int16_t *now; Cam cam; } Place;
+typedef struct { int32_t combo; float lap, jump, spare; } PlaceBest;
+typedef struct { const char *name; float x, z, dx, dz, w, d; } Door;
+extern Rider rd; extern Place pk; extern PlaceBest best[4]; extern const Door doors[4];
 extern Game g;
 extern volatile int32_t dbg[48];
 
@@ -68,6 +76,8 @@ static inline float hashf(int x, int z, int k) { return H16(x, z, k) * (1.0f / 6
 int zone(int cx, int cz);
 Cell *cell(int cx, int cz);
 void city_reset(void);
+void city_back(void);
+uint8_t *city_lend(void);                                       // the block cache, while a place needs the room
 int deck_near(float x, float z, float *cx, float *cz, float *hw);     // bridge deck
 // street.c
 extern Car cars[N_CAR]; extern Person folk[N_FOLK]; extern int n_folk;
@@ -79,6 +89,36 @@ bool light_red(int ave, int j);
 bool vent(int i, int j);
 float vent_lift(float x, float y, float z);
 const char *chatter(const Person *p);
+// The packed textures are read once, at the start (render_init). After that their 44 KB of memory is lent out: the page being drawn, then three model buffers.
+extern const uint8_t tex4_bin[];
+#define SPARE ((uint8_t *)(((uintptr_t)tex4_bin + 31) & ~31u))
+#define SPARE_PAGE 12288
+// mesh.c
+void unpack(const uint8_t *s, volatile uint16_t *d, int n);
+void mesh_load(Mesh *m, const uint8_t *src, int n, void *tmp, void *out);
+const Mesh *mesh_vehicle(int k);
+const Mesh *mesh_luna(void);
+// place.c
+void place_init(void);
+void place_check(void);
+void place_step(float dt, uint32_t held, uint32_t down);
+void place_button(void);
+const char *place_hint(void);
+const char *place_tip(void);
+float place_h(float x, float z);
+void door_at(int k, float z, float *X, float *Z);
+void rider_reset(void);
+// cold.c
+bool cold_ready(void);
+float cold_h(float x, float z);
+int cold_rails(const float (**R)[6]);
+bool cold_walls(float *x, float *z);
+bool cold_exit(float x, float z);
+void cold_start(float *x, float *z, float *yaw);
+void cold_foot(float *x, float *z);
+void cold_load(void *mem);
+void cold_step(float dt);
+void cold_map(void (*line)(int, int, int, int, int), float cx, float cy, float sc, float mx, float mz);
 // fleet.c
 extern const Kind kinds[N_VEH];
 void fleet_init(void);
@@ -107,6 +147,7 @@ void car_in(void);
 void car_button(void);
 void drive_step(float dt, int ix, bool gas, bool brake, bool slide, bool horn);
 // play.c
+void solids_reset(void);
 float land_y(float x, float z, float feet);
 float roof_near(float x, float z);
 bool wall_push(float *x, float *z, float y, float r);
@@ -121,6 +162,7 @@ void top_flip(void);
 void set_tint(int i);
 void top_text(int x, int y, const char *s, bool plate);
 void top_plate(void);
+void place_card(void);
 void top_rain(float amount, float t);
 extern int st_polys, st_verts, detail;
 // play.c

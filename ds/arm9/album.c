@@ -1,4 +1,4 @@
-// The album: ten songs, all ambient; three have a quiet slow beat, the others only the far timpani. A song is a seed for the composer, a full set of synth settings and a short written theme.
+// The album: fourteen songs, all ambient; three have a quiet slow beat, the others only the far timpani. A song is a seed for the composer, a full set of synth settings and a short written theme.
 #include "game.h"
 #include <string.h>
 #define T_ 0x80
@@ -14,6 +14,11 @@ static const Song songs[N_SONG] = {
     {"Gargoyle", 5120, {1, 2, 2, 0, 0}, 6, 6, 3, 0, {{38, 55, 55, 62}, {42, 40, 60, 56}, {40, 60, 50, 78}, {35, 0, 25, 52}, {66, 30, 40, 40}, {14, 50, 66, 55}, {66, 58, 55, 40}}, {0}, 0, 0, 0},
     {"Afterburner", 9423, {0, 0, 1, 1, 2}, 2, 1, 1, 2, {{50, 55, 58, 78}, {62, 45, 50, 74}, {28, 25, 38, 74}, {28, 0, 45, 38}, {50, 66, 60, 24}, {36, 62, 58, 70}, {35, 70, 60, 58}}, {1, 0, 3, 0, 5, T_ | 5, 4, 3, 4, T_ | 4, 0, 2, 3, T_ | 3, T_ | 3, 0}, 0, 1, 1},
     {"Tailwind", 1207, {0, 1, 0, 0, 0}, 9, 9, 1, 0, {{62, 62, 65, 82}, {60, 50, 45, 66}, {50, 50, 55, 66}, {45, 0, 45, 52}, {33, 66, 60, 44}, {24, 50, 45, 70}, {12, 45, 40, 64}}, {1, T_ | 1, 3, 5, T_ | 5, 6, T_ | 6, 5, 8, T_ | 8, T_ | 8, 6, 5, T_ | 5, T_ | 5, 0}, 4, 1, 1},
+    // one for each place, and one for the airship
+    {"Redline", 6607, {2, 0, 1, 1, 1}, 4, 1, 2, 0, {{40, 52, 55, 70}, {48, 30, 40, 62}, {30, 25, 40, 76}, {24, 10, 35, 36}, {60, 55, 50, 44}, {30, 66, 52, 60}, {50, 66, 62, 52}}, {1, 0, 5, 0, 4, T_ | 4, 3, 0, 1, 0, 6, 0, 5, T_ | 5, T_ | 5, 0}, 0, 0, 1},
+    {"Undercroft", 2904, {1, 2, 2, 0, 0}, 9, 4, 3, 0, {{44, 58, 60, 68}, {44, 38, 50, 58}, {44, 50, 48, 74}, {28, 5, 30, 40}, {50, 45, 45, 42}, {18, 52, 58, 56}, {55, 50, 50, 46}}, {8, 0, 7, 5, T_ | 5, 0, 4, 0, 5, T_ | 5, 3, 0, 1, T_ | 1, T_ | 1, 0}, 2, 0, 1},
+    {"Whiteout", 5813, {2, 1, 0, 0, 2}, 7, 5, 1, 0, {{66, 70, 74, 80}, {60, 58, 56, 64}, {56, 58, 60, 56}, {42, 0, 50, 44}, {25, 66, 70, 32}, {12, 38, 62, 58}, {18, 40, 50, 60}}, {5, T_ | 5, T_ | 5, 8, 7, T_ | 7, 5, T_ | 5, 3, T_ | 3, T_ | 3, 4, 5, T_ | 5, T_ | 5, 0}, 1, 1, 1},
+    {"Silkwing", 4471, {0, 1, 1, 0, 2}, 2, 9, 0, 0, {{60, 60, 68, 80}, {56, 54, 48, 66}, {52, 48, 52, 68}, {48, 0, 45, 46}, {20, 60, 66, 30}, {20, 44, 55, 66}, {22, 42, 44, 56}}, {1, T_ | 1, 5, T_ | 5, 6, 5, 3, T_ | 3, 2, T_ | 2, 3, 5, 1, T_ | 1, T_ | 1, 0}, 4, 1, 1},
 };
 #define LONG_SONG 170.0f
 const char *song_name(int i) { return songs[i].name; }
@@ -33,6 +38,8 @@ void album_step(float dt) { if (g.song < 0) return; g.songt += dt; if (g.roll_on
 typedef struct { uint32_t magic, size; Slot now, slot[N_SLOT]; Opts o; int32_t tint, song, roll_on; uint32_t sum; } Save;
 typedef struct { uint32_t magic; uint8_t found[12], mine, pad[3]; uint32_t sum; } Tail;                         // vehicles, after the older part, so an older save still loads and an older game still reads this one
 static Slot slots[N_SLOT]; static uint32_t last_sum; static bool card; static const char file_[] = "/nightjar.sav", tmp_[] = "/nightjar.new";
+typedef struct { uint32_t magic; PlaceBest best[4]; uint32_t sum; } Tail2;                                                   // records, after that
+static Tail2 tail2(void) { Tail2 t = {.magic = 0x54534542}; memcpy(t.best, best, sizeof best); t.sum = 2166136261u; for (unsigned i = 0; i < offsetof(Tail2, sum); i++) t.sum = (t.sum ^ ((uint8_t *)&t)[i]) * 16777619u; return t; }
 static Tail tail(void) { Tail t = {.magic = 0x54454C46}; for (int i = 0; i < N_VEH; i++) t.found[i] = g.fleet[i].found; t.mine = g.mine; t.sum = 2166136261u; for (unsigned i = 0; i < offsetof(Tail, sum); i++) t.sum = (t.sum ^ ((uint8_t *)&t)[i]) * 16777619u; return t; }
 static uint32_t sum_of(const Save *s) { const uint8_t *p = (const uint8_t *)s; uint32_t h = 2166136261u; for (unsigned i = 0; i < offsetof(Save, sum); i++) h = (h ^ p[i]) * 16777619u; return h; }
 static void grab(Slot *s) { memset(s, 0, sizeof *s); s->used = 1; s->seed = music_seed(); memcpy(&s->syn, &g.syn, sizeof(Synth)); memcpy(&s->seq, &g.seq, sizeof(Seq)); }
@@ -40,11 +47,11 @@ static void fill(Save *s) { memset(s, 0, sizeof *s); s->magic = 0x524A544E; s->s
 static bool sane(Slot *s) { Synth *y = &s->syn; Seq *q = &s->seq; if (!s->used) return true; for (int i = 0; i < 5; i++) if (y->sound[i] > 2) return false; for (int i = 0; i < N_TAB; i++) for (int k = 0; k < 4; k++) if (!(y->v[i][k] >= 0 && y->v[i][k] <= 1)) return false;
     for (int i = 0; i < 64; i++) if ((q->n[i / 16][i % 16] & 15) > 8) return false; return y->key >= 0 && y->key < 12 && y->mode >= -1 && y->mode < 12 && y->style < 5 && y->drone < 3 && q->sound < N_VOX && q->oct < 3 && q->cur < 4 && (q->bars == 1 || q->bars == 2 || q->bars == 4); }
 void save_init(void) {
-    card = fatInitDefault(); if (!card) return; static Save s; bool ok = false; for (int t = 0; t < 2 && !ok; t++) { FILE *f = fopen(t ? tmp_ : file_, "rb"); if (!f) continue; ok = fread(&s, 1, sizeof s, f) == sizeof s && s.magic == 0x524A544E && s.size == sizeof s && s.sum == sum_of(&s) && sane(&s.now); for (int i = 0; i < N_SLOT; i++) ok = ok && sane(&s.slot[i]); Tail w; if (ok && fread(&w, 1, sizeof w, f) == sizeof w && w.magic == 0x54454C46) { uint32_t h = 2166136261u; for (unsigned i = 0; i < offsetof(Tail, sum); i++) h = (h ^ ((uint8_t *)&w)[i]) * 16777619u; if (h == w.sum) { for (int i = 1; i < N_VEH; i++) g.fleet[i].found = w.found[i] == 1; if (w.mine < N_VEH && g.fleet[w.mine].found) g.mine = w.mine; } } fclose(f); } if (!ok) return;
-    memcpy(&g.syn, &s.now.syn, sizeof(Synth)); memcpy(&g.seq, &s.now.seq, sizeof(Seq)); music_set_seed(s.now.seed); memcpy(slots, s.slot, sizeof slots); memcpy(&g.o, &s.o, sizeof(Opts)); g.tint = imod(s.tint, 5); set_tint(g.tint); g.song = s.song < N_SONG && s.song >= -1 ? s.song : 0; g.roll_on = s.roll_on; last_sum = s.sum ^ tail().sum;
+    card = fatInitDefault(); if (!card) return; static Save s; bool ok = false; for (int t = 0; t < 2 && !ok; t++) { FILE *f = fopen(t ? tmp_ : file_, "rb"); if (!f) continue; ok = fread(&s, 1, sizeof s, f) == sizeof s && s.magic == 0x524A544E && s.size == sizeof s && s.sum == sum_of(&s) && sane(&s.now); for (int i = 0; i < N_SLOT; i++) ok = ok && sane(&s.slot[i]); Tail w; if (ok && fread(&w, 1, sizeof w, f) == sizeof w && w.magic == 0x54454C46) { uint32_t h = 2166136261u; for (unsigned i = 0; i < offsetof(Tail, sum); i++) h = (h ^ ((uint8_t *)&w)[i]) * 16777619u; if (h == w.sum) { for (int i = 1; i < N_VEH; i++) g.fleet[i].found = w.found[i] == 1; if (w.mine < N_VEH && g.fleet[w.mine].found) g.mine = w.mine; } Tail2 u; if (fread(&u, 1, sizeof u, f) == sizeof u && u.magic == 0x54534542) { h = 2166136261u; for (unsigned i = 0; i < offsetof(Tail2, sum); i++) h = (h ^ ((uint8_t *)&u)[i]) * 16777619u; if (h == u.sum) memcpy(best, u.best, sizeof best); } } fclose(f); } if (!ok) return;
+    memcpy(&g.syn, &s.now.syn, sizeof(Synth)); memcpy(&g.seq, &s.now.seq, sizeof(Seq)); music_set_seed(s.now.seed); memcpy(slots, s.slot, sizeof slots); memcpy(&g.o, &s.o, sizeof(Opts)); g.tint = imod(s.tint, 5); set_tint(g.tint); g.song = s.song < N_SONG && s.song >= -1 ? s.song : 0; g.roll_on = s.roll_on; last_sum = s.sum ^ tail().sum ^ tail2().sum;
 }
 void save_now(void) {                                                             // written to a second file first, so a power cut cannot lose the old one
-    if (!card) return; static Save s; fill(&s); Tail w = tail(); if ((s.sum ^ w.sum) == last_sum) return; FILE *f = fopen(tmp_, "wb"); if (!f) return; bool ok = fwrite(&s, 1, sizeof s, f) == sizeof s && fwrite(&w, 1, sizeof w, f) == sizeof w; ok = !fclose(f) && ok; if (!ok) return; remove(file_); if (!rename(tmp_, file_)) last_sum = s.sum ^ w.sum;
+    if (!card) return; static Save s; fill(&s); Tail w = tail(); Tail2 u = tail2(); if ((s.sum ^ w.sum ^ u.sum) == last_sum) return; FILE *f = fopen(tmp_, "wb"); if (!f) return; bool ok = fwrite(&s, 1, sizeof s, f) == sizeof s && fwrite(&w, 1, sizeof w, f) == sizeof w && fwrite(&u, 1, sizeof u, f) == sizeof u; ok = !fclose(f) && ok; if (!ok) return; remove(file_); if (!rename(tmp_, file_)) last_sum = s.sum ^ w.sum ^ u.sum;
 }
 bool slot_used(int i) { return slots[i].used; }
 void slot_save(int i) { grab(&slots[i]); g.song = -1; save_now(); }

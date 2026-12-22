@@ -17,7 +17,7 @@ int main(void) {
         scene(&c, g.t); uint32_t e = ticks(); music_pump(); if (frames == last) { while (GFX_STATUS & BIT(27)) if (GFX_VERTEX_RAM_USAGE) break; dbg[19] = GFX_VERTEX_RAM_USAGE; dbg[20] = GFX_POLYGON_RAM_USAGE; }
         uint32_t h = ticks(); ui_draw(); music_pump(); uint32_t i = ticks();
         while (frames == last) swiWaitForVBlank();                 // the capture needs one full refresh
-        uint32_t f = ticks(); ink_pass(); top_rain(g.o.rain, g.t); if (!g.live) top_plate(); else if (g.p.on) top_text(10, 178, tip(), true);
+        uint32_t f = ticks(); ink_pass(); top_rain(g.o.rain, g.t); if (!g.live) top_plate(); else if (g.place && pk.wait > 0) place_card(); else if (g.p.on && *tip()) top_text(10, 178, tip(), true);
         music_pump(); uint32_t k = ticks();
         { static int easy; if (d > 2) { detail -= 450; if (detail < 2600) detail = 2600; easy = 0; } else if (++easy > 45 && detail < 5500) { detail += 100; easy = 30; } }      // slow machine: draw less, then feel the way back
 #ifdef PROBE
@@ -31,7 +31,7 @@ int main(void) {
         { extern int off_wall(void); static int ps; if (g.p.on && g.p.state == P_SWING) { if (ps != g.p.swings) dbg[29]++; dbg[30]++; dbg[31] += off_wall(); } ps = g.p.on && g.p.state == P_SWING ? g.p.swings : 0; dbg[23] = (int)(hypotf(g.p.vx, g.p.vz) * 10); }
 #endif
 #ifdef PROBE                                                       // the car
-        { extern int car_stuck(void); dbg[43] = (int)(g.ride.x * 10); dbg[44] = (int)(g.ride.z * 10); dbg[45] = (int)(g.ride.f * 10); dbg[46] = g.ride.in | g.ride.stop << 1 | g.ride.kind << 4 | g.ride.come << 8 | g.p.aboard << 12; dbg[46] |= (int)g.ride.y << 16; if (g.ride.in && !(kinds[g.ride.kind].f & K_AIR)) dbg[47] += car_stuck(); }
+        { extern int car_stuck(void); dbg[43] = (int)(g.ride.x * 10); dbg[44] = (int)(g.ride.z * 10); dbg[45] = (int)(g.ride.f * 10); if (g.place) { dbg[43] = (int)(rd.x * 10); dbg[44] = (int)(rd.z * 10); dbg[45] = (int)(rd.f * 10); dbg[47] = (int)(rd.y * 10); dbg[46] = g.place | rd.state << 4 | rd.on << 8 | rd.mult << 12 | (rd.combo & 0x7FFF) << 16; dbg[36] = (int)(rd.vy * 10); dbg[37] = (int)(rd.lap * 10); } else dbg[46] = g.ride.in | g.ride.stop << 1 | g.ride.kind << 4 | g.ride.come << 8 | g.p.aboard << 12; if (!g.place) dbg[46] |= (int)g.ride.y << 16; if (!g.place && g.ride.in && !(kinds[g.ride.kind].f & K_AIR)) dbg[47] += car_stuck(); }
 #endif
         DC_FlushRange((void *)dbg, sizeof dbg);
     }

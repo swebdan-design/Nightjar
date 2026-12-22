@@ -1,9 +1,12 @@
 // The island, block by block. Same hash and same numbers as the browser concept, so it is the same city.
 #include "game.h"
+#include <string.h>
 #define NCELL 512
 static Cell cache[NCELL];
 static uint32_t stamp = 1;
 void city_reset(void) { stamp++; }
+uint8_t *city_lend(void) { return (uint8_t *)cache; }
+void city_back(void) { memset(cache, 0, sizeof cache); stamp++; }
 
 int zone(int cx, int cz) {
     int z = imod(cz, LOOP);
@@ -27,6 +30,9 @@ static void build(Bld *q, float x, float z, float w, float d, float h, int type)
     case 3: BX(w, d, 0, h * .66f, 0); for (int s = -1; s < 2; s += 2) { part(q, 4, w * .3f, d * .5f, w * .3f, d * .5f, h * .66f, h * .92f, 0, s * w * .62f, 0); part(q, 4, w * .2f, d * .3f, w * .08f, d * .12f, h * .92f, h * 1.06f, 2, s * w * .62f, 0); } break;
     case 4: BX(17, 13, 0, 34, 0); BX(13, 10, 34, 128, 0); BX(10, 8, 128, 146, 0); BX(6, 6, 146, 158, 1); part(q, 8, 3, 3, 2.6f, 2.6f, 158, 172, 2, 0, 0); part(q, 4, .9f, .9f, 0, 0, 172, 200, 1, 0, 0); break;
     case 5: BX(13, 13, 0, 50, 0); BX(9.5f, 9.5f, 50, 112, 0); TP(9.5f, 9.5f, 112, 122, 2, .82f); TP(7.8f, 7.8f, 122, 131, 1, .74f); TP(5.8f, 5.8f, 131, 139, 2, .66f); TP(3.8f, 3.8f, 139, 148, 1, .35f); TP(1.3f, 1.3f, 148, 180, 1, 0); break;
+    case 7: part(q, 8, 30, 13.5f, 31, 14, 0, 14, 0, 0, 0); part(q, 8, 31.6f, 14.6f, 31.6f, 14.6f, 14, 16.5f, 2, 0, 0); part(q, 8, 31, 14, 25, 10, 16.5f, 20, 1, 0, 0); for (int i = 0; i < 4; i++) part(q, 4, .7f, .7f, 2.2f, .7f, 20, 36, i & 1 ? 1 : 1, i & 1 ? 20 : -20, i & 2 ? 6 : -6); break;      // the Roost
+    case 8: part(q, 4, 1.5f, 1.5f, 1.1f, 1.1f, 0, 14, 1, -6.5f, 0); part(q, 4, 1.5f, 1.5f, 1.1f, 1.1f, 0, 14, 1, 6.5f, 0); part(q, 4, 8.5f, 1.4f, 8.5f, 1.4f, 14, 16, 1, 0, 0); part(q, 4, 5, .5f, 5, .5f, 11, 13.4f, 2, 0, 0); part(q, 3, 1.6f, 1.6f, 0, 0, 16, 21, 1, 0, 0); break;      // down to the Underspan
+    case 9: BX(16, 9, 0, 9, 0); TP(17, 10, 9, 13, 1, .5f); part(q, 4, 1.4f, 1.4f, .9f, .9f, 0, 44, 1, 12, -12); part(q, 4, 5, .8f, 5, .8f, 42, 44, 2, 12, -12); break;      // the cable car
     default: part(q, 3, 11, 15, 11, 15, 0, 58, 0, 0, 0); part(q, 3, 12, 16.4f, 12, 16.4f, 58, 62, 1, 0, 0);
     }
 }
@@ -36,7 +42,8 @@ Cell *cell(int cx, int cz) {
     c->stamp = stamp; c->cx = cx; c->cz = cz; c->n = 0;
     int n = zone(cx, cz), z = imod(cz, LOOP); float X = cx * AVE + AVE / 2, Z = cz * ST + ST / 2;
     if (n == Z_RIVER || n == Z_PARK) return c;
-    int s = cx == -1 && z == 18 ? 4 : cx == 1 && z == 24 ? 5 : cx == 0 && z == 14 ? 6 : 0;
+    int s = cx == -1 && z == 18 ? 4 : cx == 1 && z == 24 ? 5 : cx == 0 && z == 14 ? 6 : cx == -6 && z == 25 ? 7 : cx == 6 && z == 2 ? 8 : cx == -5 && z == 51 ? 9 : 0;
+    if (s > 6) { build(&c->b[c->n++], X, Z, s == 7 ? 31 : s == 8 ? 8 : 16, s == 7 ? 14 : s == 8 ? 2 : 9, s == 7 ? 20 : s == 8 ? 15 : 44, s); return c; }
     if (s) { build(&c->b[c->n++], X, Z, s == 4 ? 17 : 13, s == 6 ? 15 : 13, s == 4 ? 158 : s == 5 ? 148 : 62, s); return c; }
     static const uint8_t tall[] = {0, 20, 0, 105, 26, 118, 48}, base[] = {0, 9, 0, 34, 14, 38, 26};
     for (int k = 0; k < 2; k++) {

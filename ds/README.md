@@ -59,6 +59,21 @@ One of each is hidden in the city. A `?` shows on the map when he is near one he
 
 Luna is the airship. She drifts round the city and is always on the map. Fly close above the roofs and Y lands on her back, or glide down onto it. On deck, Select picks which vehicle is sent down to him where he next lands; that one then waits near him in place of the Dorhawk. In the air close by, R can catch one of her tails.
 
+## The places
+
+Two doors in the city, each an arch on the map. Walk in (or, at the arena, drop onto the roof) and a short card covers the change. Each place has a vehicle that never leaves it, and the jet cannot follow him in. The music, the pages and the ribbon carry on. Y gets on and off, Select goes back to the start, and the way out is the way in.
+
+| | Where | To ride | The point |
+|---|---|---|---|
+| The Roost | An arena in Midtown, west side | Pauraque, a dirt bike | Best lap (the clock starts at the gate), longest jump, best run of tricks |
+| Underspan | Under the bridge, east bank | Pipistrelle, a skateboard | Best run of tricks, longest jump |
+
+- **Dirt bike:** A goes, B brakes. In the air, up and down tip the bike: match the slope and it lands faster, nose in and he comes off. B with a direction is a trick. Hold R for a wheelie, up and down to balance, which joins one jump to the next.
+- **Skateboard:** up pushes. Hold A and let go to jump. In the air, left and right spin him, B with a direction is a trick, and R close to a rail grinds it. On the ground R is a manual. The balance shows on the touch screen.
+- Each trick adds a note in the key of the music. `Trick notes` turns that off. A fall ends the run, never the song.
+
+`arm9/place.c` is the riding, shared by every place; the ground is a function, `place_h`. The models are in `concept/parks.js`, packed by `tools/bake.js` and unpacked by `arm9/mesh.c`. While he is inside, the city's block cache is lent to the place, so nothing there may call `cell()`.
+
 ## Swinging
 
 Hold R in the air, or on the ground to jump into it. The line only holds on a straight wall it can really reach, ahead of him and above. Hold the D-pad forward for speed, left or right to turn and to choose a side. Keep R held and he lets go at the top of each arc and throws the next line. Let go on the way up and he launches into a somersault. Nothing to hold above the rooftops: glide down first.
@@ -69,7 +84,7 @@ The line is a simulated rope of ten beads: it curls on the way out, bows behind 
 
 - **Synth:** tabs for pad, lead, bass, drums, arpeggio, song and mood. Three sounds and four sliders each; Song adds key, scale and a new song; Mood adds the bass note, whose district sets the style, and a jump to the next part.
 - **Melody:** 16 steps by 8 notes, always in the key of the moment. Tap to place or remove, drag right to hold a note. Four patterns, played alone or in a chain of two or four. The band's own lead can rest or join in.
-- **Album:** ten songs, played on or repeated, and four places for your own (tap Save, then a number).
+- **Album:** fourteen songs, played on or repeated, and four places for your own (tap Save, then a number).
 - **Mixer:** tap a layer to mute it, or the chord for a new piece.
 
 Drag the ribbon on any of them to bend the lead and open the brass. Settings, melody and songs are kept in `nightjar.sav` on the memory card, written when you change page.

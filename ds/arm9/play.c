@@ -1,5 +1,6 @@
 // Flying, landing and the pilot on foot. Same rules and numbers as the browser concept.
 #include "game.h"
+#include <string.h>
 Game g;
 #define GEAR 1.7f
 #define TALL 2.7f
@@ -79,6 +80,7 @@ static bool by_car(void) { Pilot *p = &g.p; return p->on && p->state != P_DRIVE 
 static bool close_by(void) { return hypotf(g.jet.x - g.p.x, g.jet.z - g.p.z) < 17 && fabsf(g.jet.y - g.p.y) < 7; }
 bool aim_at(Spot *s) { if (g.jet.state != J_FLY) return false; *s = spot(g.x + sinf(g.yaw) * 22, g.y, g.z + cosf(g.yaw) * 22, g.yaw, g.y > 24); return true; }
 void pilot_button(void) {
+    if (g.place) { place_button(); return; }
     Jet *j = &g.jet; Pilot *p = &g.p;
     if (!p->on) { if (j->state != J_FLY) return; j->x = g.x; j->y = g.y; j->z = g.z; j->yaw = g.yaw; j->roll = g.roll; j->pitch = 0; j->gear = false; g.autop = g.has_way = false; Spot s; aim_at(&s); send(s, false); return; }
     if (p->state == P_DRIVE) { car_button(); return; }
@@ -214,32 +216,33 @@ static Cam pilot_cam(void) { Pilot *p = &g.p;
     bool gl = p->state == P_GLIDE || (p->state == P_AIR && p->vy < -14); bool sw = ON_LINE(p) || (p->swings && p->state == P_AIR); float up = sw ? 4.2f : gl ? 7 : 4.6f, d = sw ? 13.5f : gl ? 14 : 11, s = sinf(p->cam), c = cosf(p->cam); while (d > 5 && blocked(p->x - s * d, p->y + up, p->z - c * d, 1)) d -= 1; p->cd += (d - p->cd) * (d < p->cd ? .5f : .08f); p->up += (up - p->up) * .08f; p->tl += ((sw ? -.02f + clampf(p->vy, -30, 30) * .006f : gl ? -.3f : -.2f) - p->tl) * .08f; return (Cam){p->x - s * p->cd, p->y + p->up, p->z - c * p->cd, p->cam, p->tl, p->bank * (sw ? -.2f : -.12f)}; }
 static Cam jet_cam(void) { float s = sinf(g.cam), c = cosf(g.cam), l = lowness(g.y), up = 10 - l * 4.6f, d = 27 - l * 3; while (d > 7 && inside(g.x - s * d, g.y + up, g.z - c * d, 1.5f)) d -= 2; g.cd += (d - g.cd) * (d < g.cd ? .6f : .08f); return (Cam){g.x - s * g.cd, maxf(3, g.y + up), g.z - c * g.cd, g.cam, -.18f + l * .15f + g.pitch * .35f, g.roll * -.16f}; }
 Cam game_view(void) {
+    if (g.place && pk.ready) return g.eye = pk.cam;
     if (!g.live) return (Cam){40 + sinf(g.t * .1f) * 14, 128, 540 + g.t * 4, sinf(g.t * .05f) * .2f, -.1f, 0};
     if (g.p.on) g.eye = pilot_cam(); if (g.mix > .999f) return g.eye; Cam a = jet_cam(); if (g.mix < .01f) return a;
     Cam b = g.eye; float m = ease(g.mix);
 #define L(k) (a.k + (b.k - a.k) * m)
     return (Cam){L(x), L(y), L(z), a.yaw + wrapf(b.yaw - a.yaw) * m, L(pitch), L(roll)};
 }
-const char *hint(void) { Jet *j = &g.jet; if (!g.p.on) return j->state == J_FLY ? g.aim.luna && !g.autop ? "Y: Land on Luna" : g.aim.pad && !g.autop ? "Y: Land on roof" : "Y: Land, get out" : "Landing"; if (g.p.state == P_DRIVE) return g.ride.stop ? "Stopping" : "Y: Get out"; if (g.p.state == P_HANG && g.p.hook == 1) return "Y: Climb back in"; if (by_car()) return kinds[g.ride.kind].f & K_AIR ? "Y: Fly" : "Y: Drive"; return j->state == J_COMING ? "Jet on its way" : close_by() ? "Y: Get in" : j->y < g.p.y - 7 && hypotf(j->x - g.p.x, j->z - g.p.z) < 42 ? "Jet is below you" : "Y: Call jet"; }
-bool hint_busy(void) { return g.p.on && g.p.state == P_DRIVE ? g.ride.stop : g.jet.state == J_COMING && !by_car(); }
-const char *tip(void) { Pilot *p = &g.p; return !p->on ? "" : p->sayt > 0 && p->say ? p->say : p->state == P_DRIVE ? g.ride.kind == V_HAWKMOTH ? "A: up  B: down  R: line" : g.ride.kind == V_POORWILL ? "A: go  B: brake  R: spin" : g.ride.kind == V_POTOO ? fabsf(g.ride.f) < 4 ? "A: go  R: throw him up" : "A: go  B: brake" : "A: go  B: brake  R: slide" : p->aboard ? "SELECT: send a vehicle down" : p->ride ? "Riding. A: jump off" : p->wet > 0 ? "Fished out" : ON_LINE(p) ? "Let go of R to launch" : p->miss > 0 ? "No wall in reach" : p->state == P_GLIDE ? "A: fold wings  R: swing" : p->state == P_AIR ? "A: open wings  R: swing" : "A: jump  B: sprint  R: swing"; }
+const char *hint(void) { if (g.place) return place_hint(); Jet *j = &g.jet; if (!g.p.on) return j->state == J_FLY ? g.aim.luna && !g.autop ? "Y: Land on Luna" : g.aim.pad && !g.autop ? "Y: Land on roof" : "Y: Land, get out" : "Landing"; if (g.p.state == P_DRIVE) return g.ride.stop ? "Stopping" : "Y: Get out"; if (g.p.state == P_HANG && g.p.hook == 1) return "Y: Climb back in"; if (by_car()) return kinds[g.ride.kind].f & K_AIR ? "Y: Fly" : "Y: Drive"; return j->state == J_COMING ? "Jet on its way" : close_by() ? "Y: Get in" : j->y < g.p.y - 7 && hypotf(j->x - g.p.x, j->z - g.p.z) < 42 ? "Jet is below you" : "Y: Call jet"; }
+bool hint_busy(void) { if (g.place) return pk.wait > 0 || !strncmp(place_hint(), "Jet", 3); return g.p.on && g.p.state == P_DRIVE ? g.ride.stop : g.jet.state == J_COMING && !by_car(); }
+const char *tip(void) { if (g.place) return place_tip(); Pilot *p = &g.p; return !p->on ? "" : p->sayt > 0 && p->say ? p->say : p->state == P_DRIVE ? g.ride.kind == V_HAWKMOTH ? "A: up  B: down  R: line" : g.ride.kind == V_POORWILL ? "A: go  B: brake  R: spin" : g.ride.kind == V_POTOO ? fabsf(g.ride.f) < 4 ? "A: go  R: throw him up" : "A: go  B: brake" : "A: go  B: brake  R: slide" : p->aboard ? "SELECT: send a vehicle down" : p->ride ? "Riding. A: jump off" : p->wet > 0 ? "Fished out" : ON_LINE(p) ? "Let go of R to launch" : p->miss > 0 ? "No wall in reach" : p->state == P_GLIDE ? "A: fold wings  R: swing" : p->state == P_AIR ? "A: open wings  R: swing" : "A: jump  B: sprint  R: swing"; }
 
 void go_street(bool on) { g.street = on; g.has_alt = true; g.altT = on ? 8 : 100; g.idle = 0; }
-void game_init(void) { g = (Game){.screen = SC_MENU, .o = {1, .92f, .25f, .35f}, .z = 560, .y = 100, .speed = 40, .throttle = .4f, .autop = true, .has_alt = true, .altT = 100, .cd = 27, .M = .2f, .roll_on = true, .seq = {.slow = 1, .bars = 1, .oct = 1, .solo = 1}}; city_reset(); solids_reset(); song_play(0); fleet_init(); car_park(0, 640); }
+void game_init(void) { g = (Game){.screen = SC_MENU, .o = {1, .92f, .25f, .35f}, .z = 560, .y = 100, .speed = 40, .throttle = .4f, .autop = true, .has_alt = true, .altT = 100, .cd = 27, .M = .2f, .roll_on = true, .seq = {.slow = 1, .bars = 1, .oct = 1, .solo = 1}}; city_reset(); solids_reset(); song_play(0); fleet_init(); car_park(0, 640); place_init(); }
 
 void game_step(float dt, uint32_t held, uint32_t dn) {
     static float tuned[2] = {1, .92f}; if (tuned[0] != g.o.height || tuned[1] != g.o.density) { tuned[0] = g.o.height; tuned[1] = g.o.density; city_reset(); solids_reset(); if (!g.ride.in && !g.fleet[g.ride.kind].away) g.ride.y = ground(g.ride.x, g.ride.z, 900); }
-    fleet_step(dt);
-    g.t += dt; if (g.t > 3000) g.t -= 3000; { float px = g.p.on ? g.p.x : g.x, pz = g.p.on ? g.p.z : g.z; if ((g.p.on ? g.p.y : g.y) < 100) { traffic(dt, px, pz); crowd(px, pz); } else n_folk = 0; } if (!g.touch) { g.bend *= .79f; g.swell = down(g.swell, dt * .09f); } g.mix = clampf(g.mix + (g.p.on ? dt : -dt) * 1.3f, 0, 1);
+    if (!g.place) { fleet_step(dt); place_check(); }
+    g.t += dt; if (g.t > 3000) g.t -= 3000; if (!g.place) { float px = g.p.on ? g.p.x : g.x, pz = g.p.on ? g.p.z : g.z; if ((g.p.on ? g.p.y : g.y) < 100) { traffic(dt, px, pz); crowd(px, pz); } else n_folk = 0; } if (!g.touch) { g.bend *= .79f; g.swell = down(g.swell, dt * .09f); } g.mix = clampf(g.mix + (g.p.on ? dt : -dt) * 1.3f, 0, 1);
     album_step(dt); int was = g.screen;
     if (dn & KEY_START) g.screen = g.screen == SC_MENU ? SC_FLY : SC_MENU;
     else if (dn & KEY_X) { g.tint = (g.tint + 1) % 5; set_tint(g.tint); }
     else if (dn & KEY_Y) { if (!g.live) g.screen = SC_FLY; g.live = true; pilot_button(); }
-    else if (dn & KEY_SELECT) { if (!g.live) g.screen = SC_FLY; g.live = true; if (g.jet.state == J_FLY) { g.autop = false; go_street(!g.street); } else if (g.p.on && g.p.y > 150 && luna_top(g.p.x, g.p.z) > 0) send_down(); else if (g.p.on && g.p.state != P_DRIVE && g.p.state != P_HANG && !whistle()) { g.p.say = "No one hears it"; g.p.sayt = 1.5f; } }
+    else if ((dn & KEY_SELECT) && !(g.place && g.live)) { if (!g.live) g.screen = SC_FLY; g.live = true; if (g.jet.state == J_FLY) { g.autop = false; go_street(!g.street); } else if (g.p.on && g.p.y > 150 && luna_top(g.p.x, g.p.z) > 0) send_down(); else if (g.p.on && g.p.state != P_DRIVE && g.p.state != P_HANG && !whistle()) { g.p.say = "No one hears it"; g.p.sayt = 1.5f; } }
     else if (g.screen == SC_MENU) { if (dn & KEY_UP) g.sel = (g.sel + N_MENU - 1) % N_MENU; if (dn & KEY_DOWN) g.sel = (g.sel + 1) % N_MENU; if (dn & KEY_A) g.screen = g.sel; else if (dn & KEY_B) g.screen = SC_FLY; }
     else if (dn & (g.p.on ? KEY_L : KEY_L | KEY_R)) g.screen = (g.screen + (g.p.on || dn & KEY_R ? 1 : N_MENU - 1)) % N_MENU;     // turn the page: the flight goes on above. On foot R is the line, so L goes round
     if (g.screen != SC_MENU) g.live = true; if (g.screen != was) { g.arm = false; save_now(); }
-    if (!g.live) return; if (g.screen == SC_MENU || was == SC_MENU) held = dn = 0;                                 // the menu has the buttons; the jet holds its course
+    if (!g.live) return; if (g.screen == SC_MENU || was == SC_MENU) held = dn = 0; if (g.place) { place_step(dt, held, dn); return; }                                // the menu has the buttons; the jet holds its course
     keys_ = held; new_ = dn; if (g.p.on && g.p.state != P_DRIVE && g.p.state != P_HANG) { if (dn & KEY_A) jump(&g.p); if (dn & KEY_B) fold(&g.p); }
     int ix = !!(held & KEY_RIGHT) - !!(held & KEY_LEFT), iy = !!(held & KEY_DOWN) - !!(held & KEY_UP); float tx = ix, ty = iy;
     if (g.jet.state != J_FLY) { Jet *j = &g.jet; jet_step(dt); g.x = j->x; g.y = j->y; g.z = j->z; g.yaw = j->yaw; g.roll = j->roll; g.pitch = j->pitch; g.boost = j->boost; g.speed = 0; if (!g.p.on || g.mix > .99f) g.cam += wrapf(g.yaw - g.cam) * minf(1, dt * 2.5f); if (!g.p.on && j->state == J_PARKED) step_out(); if (g.p.on) pilot_step(dt, ix, -iy, held & KEY_B, held & KEY_R, dn & KEY_R); return; }
@@ -266,8 +269,13 @@ int off_wall(void) {                                                // checked a
     int X = U(g.p.ax), Y = U(g.p.ay), Z = U(g.p.az), cx = fl(g.p.ax / AVE), cz = fl(g.p.az / ST); for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) { Cell *c = cell(cx + i, cz + j); for (int k = 0; k < c->n; k++) for (int q = 0; q < c->b[k].np; q++) { Part *b = &c->b[k].p[q]; if (Y < b->y0 || Y > b->y1) continue; int a = b->a + (b->c - b->a) * (Y - b->y0) / (b->y1 - b->y0), d = b->b + (b->d - b->b) * (Y - b->y0) / (b->y1 - b->y0), ex = abs(X - b->x) - a, ez = abs(Z - b->z) - d, e = ex > ez ? ex : ez; if (e > -20 && e < 20) return 0; } } return 1; }
 int car_stuck(void) { Ride *r = &g.ride; for (int i = 0; i < 3; i++) { const float *k = kinds[r->kind].ring; float X = r->x + sinf(r->yaw) * k[i], Z = r->z + cosf(r->yaw) * k[i]; if (wall_push(&X, &Z, r->y, kinds[r->kind].r - .65f) || zone(fl(X / AVE), fl(Z / ST)) == Z_RIVER) return 1; } return 0; }
 void probe(int cmd, float x, float y, float z, float yaw) {
+    if (cmd < 11 && g.place) return;
+    if (cmd == 11 || cmd == 12) goto in;
     g.screen = SC_FLY; g.live = true; g.autop = g.has_way = false; g.jet.state = J_FLY; g.p.on = false; g.mix = 0; g.x = x; g.y = y; g.z = z; g.yaw = g.cam = yaw; g.speed = 20; g.has_alt = true; g.altT = y; g.street = y < 24;
     if (cmd == 6 || cmd == 7) { int k = (int)x; float X, Z; if (y > 0) g.fleet[k].found = true; fleet_at_(k, 640, &X, &Z); probe(3, X, 0, Z, 0); g.fleet[k].away = false; fleet_use(k == g.ride.kind ? !k : k); fleet_use(k); g.fleet[k].away = cmd == 7; g.p.x = g.ride.x + sinf(g.ride.yaw + z) * 12; g.p.z = g.ride.z + cosf(g.ride.yaw + z) * 12; g.p.y = g.ride.y + .5f; g.p.yaw = g.p.cam = g.ride.yaw + z + PI_F; if (cmd == 7) car_in(); return; }
+    if (cmd == 10) { g.ride.in = false; probe(3, doors[(int)x].dx, 0, doors[(int)x].z, 0); pk.shut = 0; if (y > 0) best[1].spare = y; return; }
+in: if (cmd == 11) { place_button(); return; }
+    if (cmd == 12) { rd.x = x; rd.z = y; rd.yaw = yaw; rd.f = z; rd.y = place_h(x, y); rd.state = R_GROUND; rd.on = true; g.p.cam = yaw; return; }
     if (cmd == 8) { probe(3, g.luna.x - g.luna.s * 20, 215, g.luna.z - g.luna.c * 20, g.luna.yaw); for (int k = 0; k < N_VEH; k++) g.fleet[k].found = true; return; }
     if (cmd == 9) { probe(1, g.luna.x - g.luna.s * x, y, g.luna.z - g.luna.c * x, g.luna.yaw); return; }
     if (cmd == 4 || cmd == 5) { probe(3, x - cosf(yaw) * (cmd == 4 ? 14 : 4), 0, z + sinf(yaw) * (cmd == 4 ? 14 : 4), yaw); fleet_use(0); g.ride = (Ride){.x = x, .y = .45f, .z = z, .yaw = yaw}; if (cmd == 5) car_in(); return; }

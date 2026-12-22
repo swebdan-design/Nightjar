@@ -4,7 +4,7 @@
 #include <string.h>
 #define TILES ((volatile uint32_t *)0x06200800)
 #define MAP ((volatile uint16_t *)0x06200000)
-static uint8_t buf[48][256] __attribute__((aligned(4)));
+#define buf ((uint8_t (*)[256])SPARE)                          // the strip being drawn, in lent memory
 static int y0_, band; static Game s; static bool on_[6]; static int lev[6]; static int last_screen = -1;
 enum { CREAM = 255, HOT = 180, DIM = 255, MID = 130, DEEP = 10, BG = 0 };
 
@@ -32,7 +32,24 @@ static void ribbon(void) { int y = 166; panel(6, y, 244, 22, DEEP, CREAM, MID); 
 static void menu(void) { static const char *const t[] = {"Fly", "Synth", "Melody", "Album", "Mixer", "Tune the city"}; for (int i = 0; i < N_MENU; i++) { bool on = i == s.sel; panel(44, 6 + i * 27, 168, 24, on ? CREAM : BG, CREAM, on ? HOT : MID); text(t[i], 128, 15 + i * 27, on ? BG : DIM, 1); } text("L and R turn the pages as you fly", 128, 177, CREAM, 1); }
 static void button(int x, int y, int w, const char *t, bool on) { rect(x, y, w, 17, on ? CREAM : MID); if (!on) rect(x + 1, y + 1, w - 2, 15, BG); text(t, x + w / 2, y + 5, on ? BG : CREAM, 1); }
 
+// ---- inside a place: a plan of it, the clock, the run of tricks, and the balance he has to keep
+static void clock_(char *t, int n, float s_) { int c = (int)(s_ * 10 + .5f); snprintf(t, n, "%d:%02d.%d", c / 600, c / 10 % 60, c % 10); }
+static void place_page(void) {
+    char t[32]; const Rider *r = &rd; bool roost = s.place == 1; panel(6, 6, 122, 128, DEEP, CREAM, MID); float sc = roost ? .6f : .95f, cx_ = 67, cy_ = 70, mx_ = roost ? 0 : 8, mz_ = roost ? 0 : 16; if (s.place == 3) { sc = .5f; mx_ = r->on ? r->x : s.p.x - pk.ox; mz_ = (r->on ? r->z : s.p.z - pk.oz) + 40; }
+#define QX(v) ((int)(cx_ + ((v) - mx_) * sc))
+#define QY(v) ((int)(cy_ - ((v) - mz_) * sc))
+    static int16_t oval[2][33][2]; static bool made; if (!made) { made = true; for (int e = 0; e < 2; e++) for (int i = 0; i < 33; i++) { float a = i * PI_F / 16, k = e ? 8 : -8; oval[e][i][0] = 67 + (int)(cosf(a) * (44 + k) * .6f); oval[e][i][1] = 70 - (int)(sinf(a) * (76 + k) * .6f); } }
+    if (roost) { for (int e = 0; e < 2; e++) for (int i = 0; i < 32; i++) line(oval[e][i][0], oval[e][i][1], oval[e][i + 1][0], oval[e][i + 1][1], CREAM); static const uint8_t jump[8] = {1, 5, 6, 13, 17, 18, 22, 28}; for (int i = 0; i < 8; i++) { const int16_t *a = oval[0][jump[i]], *b = oval[1][jump[i]]; line(a[0], a[1], b[0], b[1], HOT); line(a[0] + 1, a[1], b[0] + 1, b[1], HOT); } line(67, oval[0][24][1], 67, oval[1][24][1], CREAM); line(65, oval[0][24][1], 65, oval[1][24][1], CREAM); }
+    else if (s.place == 2) { for (int i = 0; i < 16; i++) { static const int8_t c16[17] = {64, 59, 45, 24, 0, -24, -45, -59, -64, -59, -45, -24, 0, 24, 45, 59, 64}; int a = i, b = i + 1; line(QX(20) + c16[a] * 12 / 64, QY(34) + c16[(a + 12) & 15] * 12 / 64, QX(20) + c16[b] * 12 / 64, QY(34) + c16[(b + 12) & 15] * 12 / 64, HOT); } rect(QX(0), QY(27.5f), 2, QY(6.5f) - QY(27.5f), CREAM); rect(QX(-16), QY(34), QX(-4) - QX(-16), QY(12) - QY(34), MID); rect(QX(-11), QY(27), 2, QY(19) - QY(27), CREAM); rect(QX(-34), QY(64), QX(2) - QX(-34), QY(58) - QY(64), HOT); }
+    else cold_map(line, cx_, cy_, sc, mx_, mz_);
+    { float x = r->on ? r->x : s.p.x - pk.ox, z = r->on ? r->z : s.p.z - pk.oz; int X = QX(x), Y = QY(z); if (!r->on) rect(QX(r->x) - 1, QY(r->z) - 1, 3, 3, HOT); rect(X - 3, Y - 3, 7, 7, BG); rect(X - 2, Y - 2, 5, 5, CREAM); int k = (int)(sinf(s.p.yaw) * 7), l = (int)(cosf(s.p.yaw) * 7); line(X, Y, X + k, Y - l, CREAM); }
+    for (int i = place_word_at[s.place - 1]; i < place_word_at[s.place]; i++) { const uint8_t *w = place_word[i]; line(138 + ((w[0] - 26) * 9 >> 4), 7 + (w[1] * 9 >> 4), 138 + ((w[2] - 26) * 9 >> 4), 7 + (w[3] * 9 >> 4), CREAM); } int y = 36; if (roost) { clock_(t, sizeof t, r->lap); text("Lap", 138, y, DIM, 0); text(r->clock ? t : "Cross the gate", 248, y, CREAM, 2); clock_(t, sizeof t, best[1].lap); text("Best", 138, y + 12, DIM, 0); text(best[1].lap > 0 ? t : "-", 248, y + 12, CREAM, 2); y += 28; }
+    snprintf(t, sizeof t, "%d", (int)(r->jump * .65f + .5f)); text("Jump", 138, y, DIM, 0); text(t, 212, y, CREAM, 2); snprintf(t, sizeof t, "/ %d m", (int)(best[s.place].jump * .65f + .5f)); text(t, 248, y, DIM, 2); y += 14; text("Run", 138, y, DIM, 0); if (r->mult) snprintf(t, sizeof t, "%d x%d", r->combo, r->mult); else snprintf(t, sizeof t, "%d", r->last); text(t, 248, y, r->mult ? HOT : CREAM, 2); y += 12; text("Best", 138, y, DIM, 0); snprintf(t, sizeof t, "%d", (int)best[s.place].combo); text(t, 248, y, CREAM, 2);
+    bool live = r->on && (r->wheel || r->state == R_GRIND); panel(138, 100, 112, 16, DEEP, live ? CREAM : MID, MID); rect(178, 103, 32, 10, live ? MID : BG); if (live) { int X = 194 + (int)(clampf(r->bal, -1, 1) * 50); rect(X - 2, 98, 5, 20, CREAM); } else text("Balance", 194, 105, MID, 1); button(138, 118, 112, pk.notes ? "Trick notes: on" : "Trick notes: off", pk.notes);
+    bool busy = hint_busy(); panel(6, 138, 244, 24, busy ? BG : CREAM, CREAM, busy ? MID : CREAM); text(hint(), 128, 147, busy ? CREAM : BG, 1); ribbon();
+}
 static void fly(void) {
+    if (s.place) { place_page(); return; }
     bool foot = s.p.on; float X = foot ? s.p.x : s.x, Z = foot ? s.p.z : s.z, yaw = foot ? s.p.yaw : s.yaw, alt = foot ? (s.p.y > 0 ? s.p.y : 0) : s.y; int M = (int)((foot ? .42f : s.M) * 256), x = U(X), z = U(Z), h = U(alt - 8);
     panel(56, 6, 144, 128, DEEP, CREAM, MID);
 #define PX(v) (128 + (((v) - x) * M >> 13))
@@ -51,6 +68,8 @@ static void fly(void) {
     for (int k = 0; k <= N_VEH; k++) { if (foot && s.p.state == P_DRIVE && k == s.ride.kind) continue; float vx = at[k][0], vz = at[k][1]; bool sure = true; if (k < N_VEH) { sure = s.fleet[k].found; float D = fabsf(vx - X) + fabsf(vz - Z); if (D > (k == s.mine ? 1e9f : sure ? 700 : 260)) continue; }
         int X1 = PX(U(vx)), Y1 = PY(U(vz)); X1 = X1 < 68 ? 68 : X1 > 188 ? 188 : X1; Y1 = Y1 < 16 ? 16 : Y1 > 125 ? 125 : Y1; if (Y1 + 5 < y0_ || Y1 - 5 >= y0_ + 48) continue; static const uint16_t icon[4][8] = {{0x0F0, 0x198, 0x30C, 0x7FF, 0xFFF, 0xFFF, 0x30C, 0x30C}, {0x801, 0x402, 0x264, 0x198, 0x0F0, 0x0F0, 0x060, 0x1F8}, {0x1F8, 0x7FE, 0xFFF, 0xFFF, 0x7FE, 0x1F8, 0x294, 0x492}, {0x0F0, 0x198, 0x180, 0x0C0, 0x060, 0x060, 0x000, 0x060}}; const uint16_t *q = icon[k == N_VEH ? 2 : !sure ? 3 : kinds[k].f & K_AIR ? 1 : 0];
         rect(X1 - 7, Y1 - 5, 14, 10, DEEP); for (int v = 0; v < 8; v++) for (int u = 0; u < 12; u++) if (q[v] >> u & 1) put(X1 + u - 6, Y1 + v - 4, CREAM); }
+    // the doors of the places: a little arch, held at the edge when it is a few blocks off
+    for (int k = 1; k < 4; k++) { if (k == 3 && !cold_ready()) continue; static float at_[4][2]; if (!y0_) door_at(k, Z, &at_[k][0], &at_[k][1]); float vx = at_[k][0], vz = at_[k][1]; if (fabsf(vx - X) + fabsf(vz - Z) > 600) continue; int X1 = PX(U(vx)), Y1 = PY(U(vz)); X1 = X1 < 68 ? 68 : X1 > 188 ? 188 : X1; Y1 = Y1 < 16 ? 16 : Y1 > 125 ? 125 : Y1; if (Y1 + 5 < y0_ || Y1 - 5 >= y0_ + 48) continue; static const uint8_t arch[9] = {0x18, 0x3C, 0x7E, 0xFF, 0xE7, 0xC3, 0xC3, 0xC3, 0xC3}; rect(X1 - 5, Y1 - 5, 10, 11, DEEP); for (int v = 0; v < 9; v++) for (int u = 0; u < 8; u++) if (arch[v] >> u & 1) put(X1 + u - 4, Y1 + v - 4, CREAM); }
     if (foot) { int X1 = PX(U(s.jet.x)), Y1 = PY(U(s.jet.z)); X1 = X1 < 68 ? 68 : X1 > 188 ? 188 : X1; Y1 = Y1 < 16 ? 16 : Y1 > 125 ? 125 : Y1; static const uint8_t bat[7] = {0x01, 0x07, 0x7F, 0x3F, 0x1F, 0x0B, 0x01}; for (int v = 0; v < 7; v++) for (int u = -6; u <= 6; u++) if (bat[v] >> abs(u) & 1) put(X1 + u, Y1 + v - 3, CREAM); }
     bool busy = hint_busy(); const char *t = hint(); panel(56, 138, 144, 24, busy ? BG : CREAM, CREAM, busy ? MID : CREAM); text(t, 128, 147, busy ? CREAM : BG, 1);
     int fill = (int)(clampf(alt / 220, 0, 1) * 118); for (int j = 0; j < 118; j++) { int y = 134 - j; if (y < y0_ || y >= y0_ + 48) continue; int w = j < 60 ? 14 : j < 88 ? 10 : j < 104 ? 6 : 1; rect(28 - w, y, w * 2 + 1, 1, j < fill ? HOT : DEEP); if (j < fill) for (int i = -w; i <= w; i++) if (!(i & 3)) put(28 + i, y, MID); put(28 - w, y, CREAM); put(28 + w, y, CREAM); }
@@ -111,10 +130,10 @@ static void melody_touch(int x, int y, bool first) {
 // ---- the album, and four places for your own songs
 static void album(void) {
     char t[40]; panel(4, 3, 248, 26, CREAM, CREAM, CREAM); int m = (int)s.songt; snprintf(t, sizeof t, "%s", s.song < 0 ? "Your own song" : song_name(s.song)); text(t, 14, 13, BG, 0); if (s.song >= 0) { snprintf(t, sizeof t, "%d:%02d", m / 60, m % 60); text(t, 242, 13, BG, 2); }
-    for (int i = 0; i < N_SONG; i++) { int x = 4 + i / 5 * 126, y = 33 + i % 5 * 21; bool on = i == s.song; rect(x, y, 122, 19, on ? CREAM : MID); if (!on) rect(x + 1, y + 1, 120, 17, BG); snprintf(t, sizeof t, "%d", i + 1); text(t, x + 12, y + 6, on ? BG : HOT, 1); text(song_name(i), x + 24, y + 6, on ? BG : CREAM, 0); }
+    for (int i = 0; i < N_SONG; i++) { int x = 4 + i / 7 * 126, y = 33 + i % 7 * 15; bool on = i == s.song; rect(x, y, 122, 14, on ? CREAM : MID); if (!on) rect(x + 1, y + 1, 120, 12, BG); snprintf(t, sizeof t, "%d", i + 1); text(t, x + 12, y + 4, on ? BG : HOT, 1); text(song_name(i), x + 24, y + 4, on ? BG : CREAM, 0); }
     button(4, 143, 74, s.roll_on ? "Play on" : "Repeat", s.roll_on); text(s.arm ? "Save in" : "Mine", 104, 148, HOT, 1); for (int i = 0; i < N_SLOT; i++) { snprintf(t, sizeof t, "%d", i + 1); button(128 + i * 19, 143, 17, slot_used(i) || s.arm ? t : "-", s.arm); } button(206, 143, 46, "Save", s.arm); ribbon();
 }
-static void album_touch(int x, int y) { if (y < 30) return; if (y < 138) { int i = (y - 33) / 21 + (x < 128 ? 0 : 5); if (i >= 0 && i < N_SONG) song_play(i); } else if (y < 164) { if (x < 80) g.roll_on = !g.roll_on; else if (x >= 126 && x < 204) { int i = (x - 128) / 19; if (i > 3) i = 3; if (i < 0) i = 0; if (g.arm) { slot_save(i); g.arm = false; } else slot_load(i); } else if (x >= 204) g.arm = !g.arm; } }
+static void album_touch(int x, int y) { if (y < 30) return; if (y < 138) { int i = (y < 33 ? 0 : (y - 33) / 15) + (x < 128 ? 0 : 7); if (i >= 0 && i < N_SONG) song_play(i); } else if (y < 164) { if (x < 80) g.roll_on = !g.roll_on; else if (x >= 126 && x < 204) { int i = (x - 128) / 19; if (i > 3) i = 3; if (i < 0) i = 0; if (g.arm) { slot_save(i); g.arm = false; } else slot_load(i); } else if (x >= 204) g.arm = !g.arm; } }
 ITCM_CODE __attribute__((target("arm"), noinline, optimize("O3"))) static void blit(int top) {
     static const uint8_t bayer[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
     for (int y = 0; y < 48; y++) { const uint8_t *t = &bayer[(y & 3) * 4], *p = buf[y]; volatile uint32_t *d = TILES + ((top + y) >> 3) * 256 + (y & 7);
@@ -124,12 +143,13 @@ ITCM_CODE __attribute__((target("arm"), noinline, optimize("O3"))) static void b
 void ui_draw(void) {
     if (g.screen != last_screen) { last_screen = g.screen; band = 0; for (int i = 0; i < 25; i++) for (int y = 3; y < 8; y++) { int x = 1 + i / 5 * 6 + i % 5, t = y * 32 + x; MAP[t] = (t + 64) | (g.screen == SC_TUNE ? (i / 5 + 1) << 12 : 0); } }
     if (!band) { s = g; for (int i = 0; i < 6; i++) { on_[i] = !g.mute[i]; lev[i] = music_level(i); } }
-    y0_ = band * 48; memset(buf, BG, sizeof buf); s.touch = g.touch; s.bend = g.bend; s.swell = g.swell;
+    y0_ = band * 48; memset(buf, BG, SPARE_PAGE); s.touch = g.touch; s.bend = g.bend; s.swell = g.swell;
     if (s.screen == SC_FLY) fly(); else if (s.screen == SC_MENU) menu(); else if (s.screen == SC_SCORE) score(); else if (s.screen == SC_SYNTH) synth(); else if (s.screen == SC_SEQ) melody(); else if (s.screen == SC_ALBUM) album(); else tune();
     blit(y0_); band = (band + 1) & 3;
 }
 void ui_touch(int x, int y, bool first) {
     if (g.screen < SC_TUNE && (first ? y > 164 : g.touch)) { g.touch = true; g.bend = clampf((x - 128) / 112.0f, -1, 1) * 2; g.swell = clampf(g.swell + .03f, 0, 1); }
+    else if (g.screen == SC_FLY && g.place) { if (first && y > 136 && y < 164) pilot_button(); else if (first && y > 116 && y < 136 && x > 136) pk.notes = !pk.notes; }
     else if (g.screen == SC_FLY) { if (y > 136 && y < 164 && x > 56 && x < 200) { if (first) pilot_button(); } else if (g.jet.state != J_FLY) { if (g.p.on && g.p.state == P_DRIVE && x > 204 && y < 142) g.throttle = clampf((122 - y) / 94.0f, 0, 1); } else if (x < 54 && y < 150) { g.autop = false; float h = (134 - y) / 118.0f * 220; if (h < 26) go_street(true); else { g.street = false; g.has_alt = true; g.altT = h > 210 ? 210 : h; } } else if (x > 204 && y < 142) g.throttle = clampf((122 - y) / 94.0f, 0, 1); else if (first && x > 58 && x < 198 && y > 8 && y < 132) { g.has_way = true; g.autop = false; g.wx = g.x + (x - 128) / g.M; g.wz = g.z - (y - 70) / g.M; } }
     else if (g.screen == SC_SCORE) { if (first && y > 50 && y < 162) { int i = (x - 11) / 39; if (x >= 11 && i < 6) { g.mute[i] = !g.mute[i]; music_mute(i, g.mute[i]); } } else if (first && y < 48) music_reseed(); }
     else if (g.screen == SC_MENU) { if (first && y > 5 && y < 168) { g.sel = (y - 6) / 27; if (g.sel > N_MENU - 1) g.sel = N_MENU - 1; g.screen = g.sel; g.live = true; } }
