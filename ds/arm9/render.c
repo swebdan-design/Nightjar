@@ -166,19 +166,26 @@ static void jet(float x, float y, float z, float yaw, float pitch, float roll, f
 }
 // his car. Near, every face; further off, without the trim
 static void hero(int f) {
-    const Ride *r = &g.ride; float cy = cosf(r->yaw), sy = sinf(r->yaw), cp = cosf(r->pitch), sp = sinf(r->pitch), cr = cosf(r->roll), sr = sinf(r->roll), s = .84f / 256 * 32 * 4096; int X = U(r->x), Z = U(r->z), sn = (int)(sy * 4096), cs = (int)(cy * 4096);
-    MATRIX_PUSH = 0; ROW(1.0f, 0.0f, 0.0f) ROW(0.0f, 1.0f, 0.0f) ROW(0.0f, 0.0f, 1.0f) MATRIX_MULT4x3 = X - ox; MATRIX_MULT4x3 = U(r->y); MATRIX_MULT4x3 = Z - oz;
-    int id = -1; bool trim = f < U(75); for (int i = 0; i < HERO_FACES; i++) { if (!trim && hero_mesh[i].part >= 16 && hero_mesh[i].part != 19 && hero_mesh[i].part != 20) continue; if (hero_mesh[i].id != id) { id = hero_mesh[i].id; poly_id(id, 31); GFX_TEX_FORMAT = 0; } GFX_COLOR = hero_mesh[i].tone * 0x421; for (int k = 0; k < 4; k++) { const int16_t *p = &hero_mesh[i].p[(k < hero_mesh[i].n ? k : hero_mesh[i].n - 1) * 3]; GFX_VERTEX16 = (uint32_t)p[1] << 16 | (p[0] & 0xFFFF); GFX_VERTEX16 = p[2] & 0xFFFF; } COUNT(1); }
-    MATRIX_POP = 1;
+    const Ride *r = &g.ride; float cy = cosf(r->yaw), sy = sinf(r->yaw), cp = cosf(r->pitch), sp = sinf(r->pitch), cr = cosf(r->roll), sr = sinf(r->roll), s = .84f / 256 * 32 * 4096; const Kind *K = &kinds[r->kind]; int from = fleet_at[r->kind], to = fleet_at[r->kind + 1]; bool spin = K->f & K_AIR; int bs = (int)(sinf(r->wheel) * 4096), bc = (int)(cosf(r->wheel) * 4096); int X = U(r->x), Z = U(r->z), sn = (int)(sy * 4096), cs = (int)(cy * 4096);
+    MATRIX_PUSH = 0; ROW(1.0f, 0.0f, 0.0f) ROW(0.0f, 1.0f, 0.0f) ROW(0.0f, 0.0f, 1.0f) MATRIX_MULT4x3 = X - ox; MATRIX_MULT4x3 = U(r->y + K->lift); MATRIX_MULT4x3 = Z - oz;
+    int id = -1; bool trim = f < U(75); for (int i = from; i < to; i++) { if (!trim && fleet_mesh[i].part >= 16 && fleet_mesh[i].part != 19 && fleet_mesh[i].part != 20) continue; if (fleet_mesh[i].id != id) { id = fleet_mesh[i].id; poly_id(id, 31); GFX_TEX_FORMAT = 0; } GFX_COLOR = fleet_mesh[i].tone * 0x421; for (int k = 0; k < 4; k++) { const int16_t *p = &fleet_mesh[i].p[(k < fleet_mesh[i].n ? k : fleet_mesh[i].n - 1) * 3]; int x = p[0], z = p[2]; if (spin && i >= to - 4) { x = (p[0] * bc - p[2] * bs) >> 12; z = (p[0] * bs + p[2] * bc) >> 12; } GFX_VERTEX16 = (uint32_t)p[1] << 16 | (x & 0xFFFF); GFX_VERTEX16 = z & 0xFFFF; } COUNT(1); }
+    MATRIX_POP = 1; if (spin) return;
 #define AT(a, b, h) V(X + (((a) * cs + (b) * sn) >> 12), h, Z + (((b) * cs - (a) * sn) >> 12))
-    if (r->in) { poly_id(46, 9); notex(255); for (int e = -1; e < 2; e += 2) { AT(e * 40 - 14, 170, 18); AT(e * 60 - 90, 720, 18); AT(e * 60 + 90, 720, 18); AT(e * 40 + 14, 170, 18); } COUNT(2); }
-    poly_id(1, 31); notex(120); for (int i = 1; i < N_MARK; i++) { const Mark *a = &r->mark[(r->mi + i) % N_MARK], *b = &r->mark[(r->mi + i + 1) % N_MARK]; if (i == N_MARK - 1 || !a->on || !b->on || fabsf(a->x - b->x) + fabsf(a->z - b->z) > 9) continue; for (int e = -1; e < 2; e += 2) { float h = e * 1.5f, w = .22f; V(U(a->x + a->c * (h - w)), 19, U(a->z - a->s * (h - w))); V(U(b->x + b->c * (h - w)), 19, U(b->z - b->s * (h - w))); V(U(b->x + b->c * (h + w)), 19, U(b->z - b->s * (h + w))); V(U(a->x + a->c * (h + w)), 19, U(a->z - a->s * (h + w))); } COUNT(2); }
+    if (r->in || r->come) { poly_id(46, 9); notex(255); for (int e = -1; e < 2; e += 2) { AT(e * 40 - 14, 170, 18); AT(e * 60 - 90, 720, 18); AT(e * 60 + 90, 720, 18); AT(e * 40 + 14, 170, 18); } COUNT(2); }
+    poly_id(1, 31); notex(120); for (int i = 1; i < N_MARK; i++) { const Mark *a = &r->mark[(r->mi + i) % N_MARK], *b = &r->mark[(r->mi + i + 1) % N_MARK]; if (i == N_MARK - 1 || !a->on || !b->on || fabsf(a->x - b->x) + fabsf(a->z - b->z) > 9) continue; for (int e = -1; e < 2; e += 2) { float h = e * K->mx, w = .22f; V(U(a->x + a->c * (h - w)), 19, U(a->z - a->s * (h - w))); V(U(b->x + b->c * (h - w)), 19, U(b->z - b->s * (h - w))); V(U(b->x + b->c * (h + w)), 19, U(b->z - b->s * (h + w))); V(U(a->x + a->c * (h + w)), 19, U(a->z - a->s * (h + w))); } COUNT(2); }
+}
+static void luna(int f) {
+    const Luna *l = &g.luna; float s = 7.6f / 256 * 32 * 4096, cy = l->c, sy = l->s; MATRIX_PUSH = 0; MATRIX_MULT4x3 = (int)(cy * s); MATRIX_MULT4x3 = 0; MATRIX_MULT4x3 = (int)(-sy * s); MATRIX_MULT4x3 = 0; MATRIX_MULT4x3 = (int)s; MATRIX_MULT4x3 = 0; MATRIX_MULT4x3 = (int)(sy * s); MATRIX_MULT4x3 = 0; MATRIX_MULT4x3 = (int)(cy * s); MATRIX_MULT4x3 = U(l->x) - ox; MATRIX_MULT4x3 = U(l->y); MATRIX_MULT4x3 = U(l->z) - oz;
+    int id = -1; for (int i = fleet_at[M_LUNA]; i < fleet_at[M_LUNA + 1]; i++) { if (f > U(260) && fleet_mesh[i].part >= 16) continue; if (fleet_mesh[i].id != id) { id = fleet_mesh[i].id; poly_id(id, 31); GFX_TEX_FORMAT = 0; } GFX_COLOR = fleet_mesh[i].tone * 0x421; for (int k = 0; k < 4; k++) { const int16_t *p = &fleet_mesh[i].p[(k < fleet_mesh[i].n ? k : fleet_mesh[i].n - 1) * 3]; GFX_VERTEX16 = (uint32_t)p[1] << 16 | (p[0] & 0xFFFF); GFX_VERTEX16 = p[2] & 0xFFFF; } COUNT(1); }
+    MATRIX_POP = 1; if (f > U(130) || camy < U(l->y)) return; poly_id(63, 31); notex(255);         // the landing marks and a lit walk along her back
+#define LQ(a0, a1, b0, b1) do { const float q_[4][2] = {{a0, b0}, {a0, b1}, {a1, b1}, {a1, b0}}; int v_[4][3]; bool ok = true; for (int i = 0; i < 4; i++) { float X = l->x + q_[i][0] * cy + q_[i][1] * sy, Z = l->z + q_[i][1] * cy - q_[i][0] * sy, h = luna_top(X, Z); ok = ok && h > 0; v_[i][0] = U(X); v_[i][1] = U(h) + 10; v_[i][2] = U(Z); } if (ok) { for (int i = 0; i < 4; i++) V(v_[i][0], v_[i][1], v_[i][2]); COUNT(1); } } while (0)
+    for (int e = -1; e < 2; e += 2) { LQ(e * 8, e * 8.8f, 6, 22); LQ(e * .6f, e * 8, 5.2f, 6); LQ(e * .6f, e * 8, 22, 22.8f); for (int i = 0; i < 6; i++) LQ(e * 4 - .3f, e * 4 + .3f, -44 + i * 8, -40 + i * 8); }
 }
 static void pilot(const Cam *c) {
     const Pilot *p = &g.p; int d = ((int)((p->yaw - c->yaw) / (2 * PI_F) * 8 + 800.5f)) & 7, w = 64 * 32 / MAN_K, h = 64 * 32 / MAN_K; poly_id(57, 31);
     if (p->pose == POSE_GLIDE) { int b = (int)(p->bank * 3 + 10.5f) - 10; if (b < -2) b = -2; if (b > 2) b = 2; int side = d == 7 || d == 6 || d == 5 ? 0 : d == 0 ? 1 : 2; tex2(S_GLIDE + ((b + 2) * 3 + side) * 2048, 4, 3); bill(U(p->x), U(p->y) - h / 2 + 24, U(p->z), w * 2, h, 128, 64); }
     else if (p->pose == POSE_RIG) {                                 // turned with his body, and mirrored so the hand on the line is the near one
-        float h_[3], m[3]; pilot_hand(h_, m); bool sw = p->state == P_SWING; float side = sw ? (p->bx * rx + p->bz * rz) / 4096 : clampf(p->bank * .5f, -.5f, .5f), up = sw ? p->by : 1, L = sqrtf(side * side + up * up); if (L < .05f) L = 1; int sn = (int)(side / L * 4096), cn = (int)(up / L * 4096), r = w / 2, mx = U(m[0]), my = U(m[1]), mz = U(m[2]); bool flip = p->side < 0; int s3 = d == 0 || d == 4 ? 1 : d > 4 ? 0 : 2; if (flip) s3 = 2 - s3;
+        float h_[3], m[3]; pilot_hand(h_, m); bool sw = ON_LINE(p); float side = sw ? (p->bx * rx + p->bz * rz) / 4096 : clampf(p->bank * .5f, -.5f, .5f), up = sw ? p->by : 1, L = sqrtf(side * side + up * up); if (L < .05f) L = 1; int sn = (int)(side / L * 4096), cn = (int)(up / L * 4096), r = w / 2, mx = U(m[0]), my = U(m[1]), mz = U(m[2]); bool flip = p->side < 0; int s3 = d == 0 || d == 4 ? 1 : d > 4 ? 0 : 2; if (flip) s3 = 2 - s3;
         tex2(S_RIG + (p->rig * 3 + s3) * 1024, 3, 3); static const int8_t q[4][2] = {{-1, -1}, {-1, 1}, {1, 1}, {1, -1}}; for (int i = 0; i < 4; i++) { int a = q[i][0] * r, b = q[i][1] * r, X = (a * cn + b * sn) >> 12, Y = (b * cn - a * sn) >> 12; T((q[i][0] > 0) != flip ? 1024 : 0, q[i][1] > 0 ? 0 : 1024); V(mx + (rx * X >> 12), my + Y, mz + (rz * X >> 12)); } COUNT(1); }
     else { int fr = p->pose == POSE_RUN ? 1 + ((int)(p->ph * 8) & 7) : p->pose; tex2(S_MAN + (fr * 8 + d) * 1024, 3, 3); bill(U(p->x), U(p->y) - 6, U(p->z), w, h, 64, 64); }
 }
@@ -220,7 +227,7 @@ void scene(const Cam *c, float t) {
     { // world -> eye. vertices are 1/128 a unit, eye space is 1/16, hence the 8
         float k = 8 * 4096, m[9] = {cy * cr - sy * sp * sr, -sy * sp * cr - cy * sr, -sy * cp, cp * sr, cp * cr, -sp, -sy * cr - cy * sp * sr, -cy * sp * cr + sy * sr, -cy * cp};
         float px = c->x - ox / 32.0f, py = c->y, pz = c->z - oz / 32.0f; int32_t q[12]; for (int i = 0; i < 9; i++) q[i] = (int)(m[i] * k); for (int i = 0; i < 3; i++) q[9 + i] = (int)(-(px * m[i] + py * m[3 + i] + pz * m[6 + i]) * 256); for (int i = 0; i < 12; i++) MATRIX_LOAD4x3 = q[i]; }
-    int hero_f = g.live && c->y < 95 ? see(U(g.ride.x), U(g.ride.z), U(9)) : -1; if (hero_f > U(260)) hero_f = -1; spare = hero_f < 0 ? 0 : 920;
+    int hero_f = g.live && (c->y < 95 || c->y - g.ride.y < 70) ? see(U(g.ride.x), U(g.ride.z), U(9)) : -1; if (hero_f > U(260)) hero_f = -1; spare = hero_f < 0 ? 0 : 920; int luna_f = see(U(g.luna.x), U(g.luna.z), U(140)); if (luna_f >= 0) spare += 690;
     int cx = fl(c->x / AVE), cz = fl(c->z / ST), Rx = fogfar / U(AVE) + 1, Rz = fogfar / U(ST) + 1; bool low = c->y < 95; const int A = U(AVE), S = U(ST);
     // land and water: 100-unit tiles on a fixed grid, hazed at every corner so neighbours always match
     poly_id(0, 31); GFX_TEX_FORMAT = 0;
@@ -277,7 +284,7 @@ full:
         // steam, see-through
         for (int i = cx; i <= cx + 1; i++) for (int j = cz - 1; j <= cz + 3; j++) if (i > -7 && i < 7 && H16(i, j, 41) < FR(.45) && see(i * A + U(9), j * S + 128, 64) >= 0) for (int k = 0; k < 4; k++) { float a = t * .35f + k * .25f; a -= fl(a); poly_id(40 + k, 1 + (int)(12 * (1 - a))); block(i * A + U(9 + sinf(k * 2.4f + t) * a * 2.5f), U(.5f + a * 13), j * S + 128, U(1.5f + a * 4.5f), U(1.4f + a * 2.6f), 255); }
     }
-    if (hero_f >= 0) hero(hero_f);
+    if (luna_f >= 0) luna(luna_f); if (hero_f >= 0) hero(hero_f);
     if (g.live) { const Jet *j = &g.jet; bool out = j->state != J_FLY; jet(out ? j->x : g.x, out ? j->y : g.y, out ? j->z : g.z, out ? j->yaw : g.yaw, out ? j->pitch : g.pitch, out ? j->roll : g.roll, out ? j->boost : g.boost, j->state == J_PARKED, out && j->gear); if (g.p.on) { if (rope.state) cord(&g.p); if (g.p.state != P_DRIVE) pilot(c); } }
     GFX_FLUSH = GL_WBUFFERING;
 }

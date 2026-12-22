@@ -31,7 +31,7 @@ int main(void) {
         { extern int off_wall(void); static int ps; if (g.p.on && g.p.state == P_SWING) { if (ps != g.p.swings) dbg[29]++; dbg[30]++; dbg[31] += off_wall(); } ps = g.p.on && g.p.state == P_SWING ? g.p.swings : 0; dbg[23] = (int)(hypotf(g.p.vx, g.p.vz) * 10); }
 #endif
 #ifdef PROBE                                                       // the car
-        { extern int car_stuck(void); dbg[43] = (int)(g.ride.x * 10); dbg[44] = (int)(g.ride.z * 10); dbg[45] = (int)(g.ride.f * 10); dbg[46] = g.ride.in | g.ride.stop << 1; if (g.ride.in) dbg[47] += car_stuck(); }
+        { extern int car_stuck(void); dbg[43] = (int)(g.ride.x * 10); dbg[44] = (int)(g.ride.z * 10); dbg[45] = (int)(g.ride.f * 10); dbg[46] = g.ride.in | g.ride.stop << 1 | g.ride.kind << 4 | g.ride.come << 8 | g.p.aboard << 12; dbg[46] |= (int)g.ride.y << 16; if (g.ride.in && !(kinds[g.ride.kind].f & K_AIR)) dbg[47] += car_stuck(); }
 #endif
         DC_FlushRange((void *)dbg, sizeof dbg);
     }

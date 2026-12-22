@@ -46,6 +46,19 @@ The Dorhawk, his car, waits at a kerb and shows on the map as a small coupe, hel
 
 The speed lever on the touch screen sets the top speed. With the stick centred the car straightens itself along the street. Walls, the embankment, traffic and the parked jet are solid; people jump clear. On foot, he can stand on the roof.
 
+## The garage
+
+One of each is hidden in the city. A `?` shows on the map when he is near one he has not found; after that it has its own mark, the find is saved, and Luna can send it down. Y beside a vehicle gets in; anywhere else Y calls the jet. A vehicle stays where he leaves it until he is far away, then goes home. The list, the homes and the handling are in `arm9/fleet.c`; the models are in `concept/garage.js`.
+
+| | Good at | Its own trick |
+|---|---|---|
+| Dorhawk | A bit of everything | R slides |
+| Poorwill | Tight gaps and pavements | R spins it right round and it keeps its speed. Select, on foot, whistles it to him |
+| Potoo | Pushing through traffic | Stopped, R throws him up to roof height |
+| Hawkmoth | Any roof or ledge | A up, B down. Hold R to hang on a line under it, let go to launch. Select whistles it over, and Y in mid-air has it catch him |
+
+Luna is the airship. She drifts round the city and is always on the map. Fly close above the roofs and Y lands on her back, or glide down onto it. On deck, Select picks which vehicle is sent down to him where he next lands; that one then waits near him in place of the Dorhawk. In the air close by, R can catch one of her tails.
+
 ## Swinging
 
 Hold R in the air, or on the ground to jump into it. The line only holds on a straight wall it can really reach, ahead of him and above. Hold the D-pad forward for speed, left or right to turn and to choose a side. Keep R held and he lets go at the top of each arc and throws the next line. Let go on the way up and he launches into a somersault. Nothing to hold above the rooftops: glide down first.

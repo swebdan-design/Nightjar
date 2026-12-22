@@ -6,7 +6,7 @@ static float mn(float a, float b) { return a < b ? a : b; }
 
 // lights: a 15 second cycle, 9 green, rolling up each avenue as a wave
 bool light_red(int ave, int j) { float p = (g.t + j * 1.7f + ave * 3) * (1 / 15.0f); return p - fl(p) > .6f; }
-float car_x(const Car *c) { return c->ave * AVE + c->dir * (c->lane ? 6.4f : 2.2f); }
+float car_x(const Car *c) { return c->ave * AVE + c->dir * (c->lane ? 6.4f : 2.2f) + c->off; }
 void traffic(float dt, float px, float pz) {
     static float lx, lz; if (fabsf(px - lx) > 60 || fabsf(pz - lz) > 60) { cold = true; for (int i = 0; i < N_CAR; i++) cars[i].on = false; } lx = px; lz = pz; int cx = fl(px / AVE);
     const Ride *r = &g.ride; float turn = fabsf(sinf(r->yaw)), rw = 2.9f + turn * 4 + (g.p.on && g.p.state == P_DRIVE && fabsf(r->f) > 25), rl = 6 - turn * 4; int rx = U(r->x), rz = U(r->z), rw_ = U(rw);
@@ -19,6 +19,7 @@ void traffic(float dt, float px, float pz) {
         bool him = false; if (g.p.on && g.p.y < 3 && g.p.ride != i + 1 && fabsf(g.p.x - car_x(c)) < 3) { float q = d * g.p.z - front; if (q > -1 && q < 26) { gap = mn(gap, q - 3); him = true; } }
         { int cz_ = abs(rz - U(c->z)); if (cz_ < U(60) && abs(rx - c->ave * U(AVE) - d * (c->lane ? 205 : 70)) < rw_) { float q = d * r->z - rl - front; if (q > -3 && q < 34) { gap = mn(gap, q - 3); him = g.p.on; } } if (r->in && r->honk > 0 && gap > 12 && cz_ < U(40) && d * (r->z - c->z) < 0) gap = 90; }
         float v = clampf(gap * 1.3f, 0, (d < 0 ? 19 : 16) - c->type * 1.5f); c->v += clampf(v - c->v, -70 * dt, 9 * dt); c->z += d * c->v * dt;
+        if (c->off != 0 || c->shove != 0) { c->off += c->shove * dt; c->shove *= 1 - mn(1, dt * 4); float q = car_x(c) - c->ave * AVE; if (q > 12.2f) c->off -= q - 12.2f; if (q < -12.2f) c->off -= q + 12.2f; if (fabsf(c->shove) < .5f && c->v > 3) { float e = 1.6f * dt; c->off = fabsf(c->off) < e ? 0 : c->off - (c->off > 0 ? e : -e); if (c->off == 0) c->shove = 0; } }       // shoved aside by the plough; drifts back to its lane once it moves
         if (him && c->v < 1) { c->wait += dt; if (c->wait > 1.3f) { c->wait = -2.5f - rnd() * 2; sfx(SFX_HORN + c->type); } } else if (!him) c->wait = 0;
     }
     cold = false;
