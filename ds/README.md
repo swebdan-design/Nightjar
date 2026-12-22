@@ -61,18 +61,21 @@ Luna is the airship. She drifts round the city and is always on the map. Fly clo
 
 ## The places
 
-Two doors in the city, each an arch on the map. Walk in (or, at the arena, drop onto the roof) and a short card covers the change. Each place has a vehicle that never leaves it, and the jet cannot follow him in. The music, the pages and the ribbon carry on. Y gets on and off, Select goes back to the start, and the way out is the way in.
+Three doors in the city, each an arch on the map. Walk in (or, at the arena, drop onto the roof) and a short card covers the change. Each place has a vehicle that never leaves it, and the jet cannot follow him in. The music, the pages and the ribbon carry on. Y gets on and off, Select goes back to the start, and the way out is the way in.
 
 | | Where | To ride | The point |
 |---|---|---|---|
 | The Roost | An arena in Midtown, west side | Pauraque, a dirt bike | Best lap (the clock starts at the gate), longest jump, best run of tricks |
+| Coldwing | The cable car uptown, west side, or jump from Luna when she says so (stay aboard and she makes for it) | Noctule, a snowboard | Fastest run down, best run of tricks |
 | Underspan | Under the bridge, east bank | Pipistrelle, a skateboard | Best run of tricks, longest jump |
 
 - **Dirt bike:** A goes, B brakes. In the air, up and down tip the bike: match the slope and it lands faster, nose in and he comes off. B with a direction is a trick. Hold R for a wheelie, up and down to balance, which joins one jump to the next.
 - **Skateboard:** up pushes. Hold A and let go to jump. In the air, left and right spin him, B with a direction is a trick, and R close to a rail grinds it. On the ground R is a manual. The balance shows on the touch screen.
+- **Snowboard:** left and right carve, up tucks, down or B brakes. Hold A and let go to jump, steer to spin, B with a direction grabs. R is a butter: he leans on the tail and turns slowly on it. Three runs: Moonlight (left, rolls and kickers), Timberline (middle, trees and logs), the Flume (right, a half pipe). The lodge at the bottom takes him back up.
+- **On the mountain:** a trick close to one of the three owls is photographed, and saved to the memory card as `postcard1.bmp` to `postcard3.bmp`. The bell at the top starts an avalanche.
 - Each trick adds a note in the key of the music. `Trick notes` turns that off. A fall ends the run, never the song.
 
-`arm9/place.c` is the riding, shared by every place; the ground is a function, `place_h`. The models are in `concept/parks.js`, packed by `tools/bake.js` and unpacked by `arm9/mesh.c`. While he is inside, the city's block cache is lent to the place, so nothing there may call `cell()`.
+`arm9/place.c` is the riding, shared by every place; the ground is a function, `place_h`. The mountain's ground, trees and rules are in `arm9/cold.c`. The other models are in `concept/parks.js`, packed by `tools/bake.js` and unpacked by `arm9/mesh.c`. While he is inside, the city's block cache is lent to the place, so nothing there may call `cell()`.
 
 ## Swinging
 

@@ -24,7 +24,7 @@ enum { K_SPIN = 1, K_RAM = 2, K_THROW = 4, K_AIR = 8, K_COMES = 16 };
 typedef struct { const char *name; float top, pull, brake, turn, mass, ring[3], r, w, nose, tail, mx, mz; struct { float a, b, w, h; } roof[3]; int f; float lift; } Kind;
 typedef struct { float x, y, z, yaw; bool found, away; } Berth;                                       // away: not at home, he left it here
 #define LUNA_V 9.0f
-typedef struct { float a, x, y, z, yaw, s, c; } Luna;
+typedef struct { float a, x, y, z, yaw, s, c, v; } Luna;
 enum { POSE_IDLE, POSE_RUN, POSE_JUMP = 9, POSE_FALL, POSE_LAND, POSE_CALL, POSE_RIG, POSE_GLIDE };
 typedef struct { int state; float x, y, z, yaw, roll, pitch, boost; bool gear; float t, a, b, c, top; float fx, fy, fz; Spot to; } Jet;
 typedef struct { bool on; int state, pose; float x, y, z, vx, vy, vz, yaw, cam, ph, bank, coy, land, call, wet, cd, up, tl, gs, sink; float sx, sy, sz; int ride, said; float sayt; const char *say; float ax, ay, az, vx_, vz_, len, want, line, again, miss, hung; int side, swings, rig; bool xwall, aboard; int hook; float bx, by, bz, ux, uy, uz, flip, up_; } Pilot;             // b: which way his body points, sprung; u: how fast that turns
@@ -55,7 +55,7 @@ typedef struct {
 typedef struct { int nf, nv, np, nc; int16_t *v, *ch; uint16_t *f; uint8_t *t, *id; } Mesh;           // a packed model: np poses of nv corners, nf faces, nc patches
 // ---- the places to play
 enum { R_GROUND, R_AIR, R_GRIND, R_CRASH };
-typedef struct { bool on, wheel, fakie, side, clock, seen; int kind, state, trick, combo, mult, last, rail; float x, y, z, vx, vy, vz, yaw, pitch, roll, f, steer, spin, turned, flipped, flipa, shove, crouch, sq, bal, wt, rt, spun, air, tt, link, again, t, jx, jz, jump, lap, lastlap, round, early, a, a0, q0, sayt; const char *say; } Rider;
+typedef struct { bool on, wheel, fakie, side, clock, seen, started; int kind, state, trick, combo, mult, last, rail; float x, y, z, vx, vy, vz, yaw, pitch, roll, f, steer, spin, turned, flipped, flipa, shove, crouch, sq, bal, wt, rt, spun, air, tt, link, again, t, jx, jz, jump, lap, lastlap, round, early, a, a0, q0, sayt; const char *say; } Rider;
 typedef struct { bool ready, roof, notes; int next, shut, own; float wait, ox, oz, lx, ly, lz, cx, cy, cz; uint32_t held, down; Mesh scene, rider; int16_t *now; Cam cam; } Place;
 typedef struct { int32_t combo; float lap, jump, spare; } PlaceBest;
 typedef struct { const char *name; float x, z, dx, dz, w, d; } Door;
@@ -105,10 +105,31 @@ void place_step(float dt, uint32_t held, uint32_t down);
 void place_button(void);
 const char *place_hint(void);
 const char *place_tip(void);
+bool luna_north(void);                                        // over the mountain side of the city
 float place_h(float x, float z);
 void door_at(int k, float z, float *X, float *Z);
 void rider_reset(void);
-// cold.c
+// mtn.c
+#define COLD_S 6.0f
+#define COLD_X 49
+#define COLD_Z 233
+#define N_TREE 460
+#define N_LOG 4
+#define DROP_END (1300 * .34f)
+#define BELL_X -13.0f
+#define BELL_Z 1.0f
+typedef struct { int16_t x, z, y; uint8_t s, white; } Tree;         // x and y in 1/32, z in 1/16
+typedef struct { bool ready, rung, buried; int n, tricks, took, shoot, flash; int16_t *h; uint8_t *t, *card; Tree *tree; float front, speed, wait, low, owl[3][3], kick[5][2]; } Cold;
+extern Cold mtn;
+const float *cold_log(int k);
+void rider_crash(const char *s);
+void rider_score(const char *s, int pts);
+void rider_bank(void);
+void postcards(void);
+void postcard_write(int k, const uint8_t *bits);
+void cold_photo(void);
+bool cold_tree(float x, float y, float z);
+void cold_clear(float *x, float z);
 bool cold_ready(void);
 float cold_h(float x, float z);
 int cold_rails(const float (**R)[6]);
@@ -118,7 +139,7 @@ void cold_start(float *x, float *z, float *yaw);
 void cold_foot(float *x, float *z);
 void cold_load(void *mem);
 void cold_step(float dt);
-void cold_map(void (*line)(int, int, int, int, int), float cx, float cy, float sc, float mx, float mz);
+void cold_map(void (*line)(int, int, int, int, int), int light, int hot, int dim);
 // fleet.c
 extern const Kind kinds[N_VEH];
 void fleet_init(void);
@@ -163,6 +184,7 @@ void set_tint(int i);
 void top_text(int x, int y, const char *s, bool plate);
 void top_plate(void);
 void place_card(void);
+void top_snow(float t);
 void top_rain(float amount, float t);
 extern int st_polys, st_verts, detail;
 // play.c

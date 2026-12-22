@@ -40,6 +40,11 @@ typedef struct { uint32_t magic; uint8_t found[12], mine, pad[3]; uint32_t sum; 
 static Slot slots[N_SLOT]; static uint32_t last_sum; static bool card; static const char file_[] = "/nightjar.sav", tmp_[] = "/nightjar.new";
 typedef struct { uint32_t magic; PlaceBest best[4]; uint32_t sum; } Tail2;                                                   // records, after that
 static Tail2 tail2(void) { Tail2 t = {.magic = 0x54534542}; memcpy(t.best, best, sizeof best); t.sum = 2166136261u; for (unsigned i = 0; i < offsetof(Tail2, sum); i++) t.sum = (t.sum ^ ((uint8_t *)&t)[i]) * 16777619u; return t; }
+// an owl's picture, as a file any computer can open: postcard1.bmp to postcard3.bmp
+
+void postcard_write(int k, const uint8_t *b) {
+    if (!card) return; char n[24]; snprintf(n, sizeof n, "postcard%d.bmp", k + 1); FILE *f = fopen(n, "wb"); if (!f) return; static const uint8_t h[62] = {'B', 'M', 0x3E, 0x18, 0, 0, 0, 0, 0, 0, 62, 0, 0, 0, 40, 0, 0, 0, 0, 1, 0, 0, 192, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0x18, 0, 0, 0x13, 0x0B, 0, 0, 0x13, 0x0B, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 26, 26, 26, 0, 204, 220, 228, 0};
+    fwrite(h, 1, 62, f); for (int y = 191; y >= 0; y--) fwrite(b + y * 32, 1, 32, f); fclose(f); }
 static Tail tail(void) { Tail t = {.magic = 0x54454C46}; for (int i = 0; i < N_VEH; i++) t.found[i] = g.fleet[i].found; t.mine = g.mine; t.sum = 2166136261u; for (unsigned i = 0; i < offsetof(Tail, sum); i++) t.sum = (t.sum ^ ((uint8_t *)&t)[i]) * 16777619u; return t; }
 static uint32_t sum_of(const Save *s) { const uint8_t *p = (const uint8_t *)s; uint32_t h = 2166136261u; for (unsigned i = 0; i < offsetof(Save, sum); i++) h = (h ^ p[i]) * 16777619u; return h; }
 static void grab(Slot *s) { memset(s, 0, sizeof *s); s->used = 1; s->seed = music_seed(); memcpy(&s->syn, &g.syn, sizeof(Synth)); memcpy(&s->seq, &g.seq, sizeof(Seq)); }

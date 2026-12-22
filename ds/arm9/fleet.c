@@ -61,14 +61,14 @@ void hover_step(float dt, int ix, int iy, bool up, bool dn) {
 // where the line hangs from: the Hawkmoth's belly, or the end of one of Luna's tails
 void hook_at(int h, float *x, float *y, float *z, float *vx, float *vy, float *vz) {
     if (h == 1) { const Ride *r = &g.ride; *x = r->x; *y = r->y + .9f; *z = r->z; *vx = r->vx; *vy = r->vy; *vz = r->vz; return; }
-    const Luna *l = &g.luna; float a = h == 2 ? -23 : 23, b = -108; *x = l->x + a * l->c + b * l->s; *z = l->z + b * l->c - a * l->s; *y = l->y - 3; *vx = l->s * LUNA_V; *vz = l->c * LUNA_V; *vy = 0; }
+    const Luna *l = &g.luna; float a = h == 2 ? -23 : 23, b = -108; *x = l->x + a * l->c + b * l->s; *z = l->z + b * l->c - a * l->s; *y = l->y - 3; *vx = l->s * l->v; *vz = l->c * l->v; *vy = 0; }
 bool tail_grab(Pilot *p) { if (p->y < 95) return false;                                         // no wall in reach, but Luna overhead: hang from a tail
     for (int h = 2; h < 4; h++) { float x, y, z, a, b, c; hook_at(h, &x, &y, &z, &a, &b, &c); float D = sqrtf((x - p->x) * (x - p->x) + (y - p->y) * (y - p->y) + (z - p->z) * (z - p->z)); if (D > 75 || y < p->y + 6) continue; p->hook = h; p->want = 26; p->len = D; p->line = 0; p->state = P_HANG; p->swings++; p->ax = x; p->ay = y; p->az = z; sfx(SFX_LINE); return true; } return false; }
 
 // ---------------------------------------------------------------- Luna: round and round the city, all night
 void luna_step(float dt) {
     static float owed; static int n; owed += dt; if (dt > 0 && (g.p.on ? g.p.y : g.y) < 95 && ++n & 7) return; dt = owed; owed = 0;         // from the street she can move a few times a second
-    Luna *l = &g.luna; const float A = 560, B = 1150; float pz = g.p.on ? g.p.z : g.z, dx, dz, D, ox = l->x, oz = l->z, os = l->s, oc = l->c; dx = -A * sinf(l->a); dz = B * cosf(l->a); D = sqrtf(dx * dx + dz * dz); l->a += LUNA_V * dt / D; if (l->a > PI_F) l->a -= 2 * PI_F;
+    Luna *l = &g.luna; const float A = 560, B = 1150; float pz = g.p.on ? g.p.z : g.z, dx, dz, D, ox = l->x, oz = l->z, os = l->s, oc = l->c; dx = -A * sinf(l->a); dz = B * cosf(l->a); D = sqrtf(dx * dx + dz * dz); { float want = g.p.aboard && !luna_north() ? 42 : LUNA_V; l->v += clampf(want - l->v, -9 * dt, 5 * dt); if (l->v < LUNA_V) l->v = LUNA_V; } l->a += l->v * dt / D; if (l->a > PI_F) l->a -= 2 * PI_F;
     l->x = A * cosf(l->a); l->z = 1450 + B * sinf(l->a); l->z += fl((pz - l->z) / SPAN + .5f) * SPAN; l->y = 178 + sinf(g.t * .25f) * 1.2f; l->s = -A * sinf(l->a) / D; l->c = B * cosf(l->a) / D; l->yaw = atan2f(l->s, l->c); if (dt <= 0 || fabsf(oz - l->z) > 100) return;
 #define CARRY(X, Z) do { float x_ = (X) - ox, z_ = (Z) - oz, a_ = x_ * oc - z_ * os, b_ = x_ * os + z_ * oc; (X) = l->x + a_ * l->c + b_ * l->s; (Z) = l->z + b_ * l->c - a_ * l->s; } while (0)
     Pilot *p = &g.p; if (p->on && p->state == P_GROUND && p->aboard) CARRY(p->x, p->z); Ride *r = &g.ride; if (!r->come && r->y > 150 && !(r->in && r->vy > 1)) { float t = luna_top(r->x, r->z); if (t > 0 && fabsf(r->y - t) < 2) CARRY(r->x, r->z); }
