@@ -39,7 +39,8 @@ typedef struct { float x, z, yaw, near; int type, id, frame; } Person;
 #define N_CAR 26
 #define N_FOLK 48
 enum { SFX_HORN, SFX_COO = 8, SFX_STEAM, SFX_LINE, SFX_LAUNCH, SFX_DOOR, SFX_CRASH, SFX_SKID };
-enum { SC_FLY, SC_SYNTH, SC_SEQ, SC_ALBUM, SC_SCORE, SC_TUNE, SC_MENU, N_MENU = SC_MENU };
+enum { SC_FLY, SC_SYNTH, SC_SEQ, SC_ALBUM, SC_SCORE, SC_TUNE, SC_ABOUT, SC_MENU, N_MENU = SC_MENU, N_TURN = SC_ABOUT };                    // L and R turn the pages before About; inside About they turn its own three
+extern int about_tab;
 enum { TAB_PAD, TAB_LEAD, TAB_BASS, TAB_DRUM, TAB_ARP, TAB_SONG, TAB_MOOD, N_TAB };
 typedef struct { uint8_t sound[5]; int8_t key, mode; uint8_t style, drone; float v[N_TAB][4]; } Synth;  // sliders 0..1, by tab; key 0..11, mode -1 is automatic; style 0 follows the city
 #define N_VOX 5

@@ -29,7 +29,7 @@ static void panel(int x, int y, int w, int h, int bg, int a, int b) {
 }
 static void ribbon(void) { int y = 166; panel(6, y, 244, 22, DEEP, CREAM, MID); for (int i = 0; i < 25; i++) rect(12 + i * 48 / 5, y + 5, 1, i % 6 ? 5 : 12, MID); int w = (int)(116 * s.swell), x = 128 + (int)(s.bend * 56); rect(128 - w, y + 12, w * 2, 4, HOT); rect(x - 3, y + 3, 7, 16, CREAM); if (!s.touch) { rect(12, y + 7, 40, 9, DEEP); text("Ribbon", 14, y + 8, DIM, 0); } }
 
-static void menu(void) { static const char *const t[] = {"Fly", "Synth", "Melody", "Album", "Mixer", "Tune the city"}; for (int i = 0; i < N_MENU; i++) { bool on = i == s.sel; panel(44, 6 + i * 27, 168, 24, on ? CREAM : BG, CREAM, on ? HOT : MID); text(t[i], 128, 15 + i * 27, on ? BG : DIM, 1); } text("L and R turn the pages as you fly", 128, 177, CREAM, 1); }
+static void menu(void) { static const char *const t[] = {"Fly", "Synth", "Melody", "Album", "Mixer", "Tune the city", "About"}; for (int i = 0; i < N_MENU; i++) { bool on = i == s.sel; panel(44, 5 + i * 23, 168, 21, on ? CREAM : BG, CREAM, on ? HOT : MID); text(t[i], 128, 12 + i * 23, on ? BG : DIM, 1); } text("L and R turn the pages as you fly", 128, 177, CREAM, 1); }
 static void button(int x, int y, int w, const char *t, bool on) { rect(x, y, w, 17, on ? CREAM : MID); if (!on) rect(x + 1, y + 1, w - 2, 15, BG); text(t, x + w / 2, y + 5, on ? BG : CREAM, 1); }
 
 // ---- inside a place: a plan of it, the clock, the run of tricks, and the balance he has to keep
@@ -101,6 +101,17 @@ static void fly(void) {
 }
 #pragma GCC push_options
 #pragma GCC optimize("Os")
+// ---- about: three pages to read. A new line starts a line, an empty one leaves a small gap
+int about_tab;
+static const char *const about_text[3] = {
+    "Nightjar is a night flight over a city\nthat never ends.\n\nTake the jet up past the towers, or\nbring it down between the street signs.\nLand on a roof, climb out and run. Jump,\nopen your wings, or throw a line and\nswing.\n\nThere are cars and aircraft to find, a\ndirt track, a skate park and a snowy\nmountain. Luna, the airship, is home.\n\nThere is no score to chase and no way to\nlose. Fly, listen and look around.",
+    "Synth Centric is Dan Schwebel, an\nAustralian beat maker, music producer,\nwriter and educator.\n\nSynth Centric makes music, and small\ngames and instruments to play it on.\nNightjar shares its music engine with\nHush, a flying game for the PSP.\n\nDesign and music system by Synth\nCentric. Programmed with Claude Code.",
+    "Nobody recorded these songs. The game\nwrites them while you fly.\n\nA small composer inside picks the key,\nthe chords and the notes for six\nplayers: drone, brass, bass, drums, lead\nand air.\n\nThe city conducts. Fly high and the bass\nand drums thin out. Fly fast and they\npush forward. Swing or glide and the\nbrass opens up.\n\nEach album song keeps its own chords and\nmood, but a new flight brings new notes.\nWrite your own tune on the Melody page\nand the band will follow."};
+static void about(void) {
+    static const char *const T[] = {"Nightjar", "Synth Centric", "Music"}; static int tab; if (!y0_) tab = about_tab;
+    for (int i = 0; i < 3; i++) button(i ? i * 104 - 24 : 4, 4, i == 1 ? 100 : i ? 68 : 72, T[i], i == tab); rect(4, 21, 248, 2, CREAM);
+    char t[44]; int y = 32; for (const char *p = about_text[tab]; *p; y += 10) { if (*p == '\n') { p++; y += 5; } int n = 0; while (*p && *p != '\n' && n < 43) t[n++] = *p++; t[n] = 0; if (*p) p++; text(t, 8, y, CREAM, 0); }
+}
 static void score(void) {
     static const char *const L_[] = {"Drone", "Brass", "Bass", "Drum", "Lead", "Air"}; panel(6, 6, 244, 40, BG, CREAM, MID); big(music_chord(), 18, 15); text(music_section(), 238, 14, HOT, 2);
     for (int i = 0; i < 6; i++) { int x = 14 + i * 39; panel(x, 54, 34, 92, BG, on_[i] ? CREAM : MID, MID); for (int j = 0; j < 16; j++) rect(x + 7, 136 - j * 5, 20, 3, on_[i] && j < lev[i] ? j > 11 ? CREAM : HOT : DEEP); text(L_[i], x + 17, 151, on_[i] ? CREAM : MID, 1); } ribbon();
@@ -172,7 +183,7 @@ void ui_draw(void) {
     if (!band) { s = g; for (int i = 0; i < 6; i++) { on_[i] = !g.mute[i]; lev[i] = music_level(i); } }
     y0_ = band * 48; memset(buf, BG, SPARE_PAGE); s.touch = g.touch; s.bend = g.bend; s.swell = g.swell;
     if (load) { loading(); shut.low++; }
-    else if (s.screen == SC_FLY) fly(); else if (s.screen == SC_MENU) menu(); else if (s.screen == SC_SCORE) score(); else if (s.screen == SC_SYNTH) synth(); else if (s.screen == SC_SEQ) melody(); else if (s.screen == SC_ALBUM) album(); else tune();
+    else if (s.screen == SC_FLY) fly(); else if (s.screen == SC_MENU) menu(); else if (s.screen == SC_SCORE) score(); else if (s.screen == SC_SYNTH) synth(); else if (s.screen == SC_SEQ) melody(); else if (s.screen == SC_ALBUM) album(); else if (s.screen == SC_ABOUT) about(); else tune();
     blit(y0_); band = (band + 1) & 3;
 }
 #pragma GCC optimize("Os")
@@ -183,7 +194,8 @@ void ui_touch(int x, int y, bool first) {
     else if (g.screen == SC_FLY && g.place) { if (first && y > 136 && y < 164) pilot_button(); else if (first && y > 116 && y < 136 && x > 136) pk.notes = !pk.notes; }
     else if (g.screen == SC_FLY) { if (y > 136 && y < 164 && x > 56 && x < 200) { if (first) pilot_button(); } else if (g.jet.state != J_FLY) { if (g.p.on && g.p.state == P_DRIVE && x > 204 && y < 142) g.throttle = clampf((122 - y) / 94.0f, 0, 1); else if (first && g.p.on && g.p.state == P_DRIVE && kinds[g.ride.kind].f & K_PING && x > 58 && x < 198 && y > 8 && y < 132) { g.has_way = true; way_street(g.p.x + (x - 128) / g.M, g.p.z - (y - 70) / g.M); } } else if (x < 54 && y < 150) { g.autop = false; float h = (134 - y) / 118.0f * 220; if (h < 26) go_street(true); else { g.street = false; g.has_alt = true; g.altT = h > 210 ? 210 : h; } } else if (x > 204 && y < 142) g.throttle = clampf((122 - y) / 94.0f, 0, 1); else if (first && x > 58 && x < 198 && y > 8 && y < 132) { g.has_way = true; g.autop = false; g.wx = g.x + (x - 128) / g.M; g.wz = g.z - (y - 70) / g.M; } }
     else if (g.screen == SC_SCORE) { if (first && y > 50 && y < 162) { int i = (x - 11) / 39; if (x >= 11 && i < 6) { g.mute[i] = !g.mute[i]; music_mute(i, g.mute[i]); } } else if (first && y < 48) music_reseed(); }
-    else if (g.screen == SC_MENU) { if (first && y > 5 && y < 168) { g.sel = (y - 6) / 27; if (g.sel > N_MENU - 1) g.sel = N_MENU - 1; g.screen = g.sel; g.live = true; } }
+    else if (g.screen == SC_MENU) { if (first && y > 5 && y < 168) { g.sel = (y - 5) / 23; if (g.sel > N_MENU - 1) g.sel = N_MENU - 1; g.screen = g.sel; g.live = true; } }
+    else if (g.screen == SC_ABOUT) { if (first && y < 26) about_tab = x < 78 ? 0 : x < 182 ? 1 : 2; }
     else if (g.screen == SC_SEQ) melody_touch(x, y, first);
     else if (g.screen == SC_ALBUM) { if (first) album_touch(x, y); }
     else if (g.screen == SC_SYNTH) { static int grab; if (first) { grab = 0; if (y < 24) { int i = (x - 3) / 36; g.tab = i < 0 ? 0 : i > N_TAB - 1 ? N_TAB - 1 : i; } else if (y < 57) synth_pick(g.tab >= TAB_SONG ? (x < 72 ? 0 : x < 172 ? 1 : 2) : x < 86 ? 0 : x < 169 ? 1 : 2); else if (y < 162) grab = 1 + (y - 57) / 26 > 4 ? 4 : 1 + (y - 57) / 26; }

@@ -28,7 +28,7 @@ This bakes the art from `../concept/`, synthesises the instrument samples, and w
 
 The white corners ahead of the jet show where Y will land. Above the streets it prefers a flat roof.
 
-The pages (flight, synth, melody, album, mixer, city) sit on the touch screen while the flight goes on above, so the D-pad and buttons always fly and the stylus always tweaks.
+The pages (flight, synth, melody, album, mixer, city) sit on the touch screen while the flight goes on above, so the D-pad and buttons always fly and the stylus always tweaks. About, the last item in the menu, has three pages to read: Nightjar, Synth Centric and the music. L and R turn them, or touch a tab.
 
 ## Driving
 
