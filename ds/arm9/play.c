@@ -298,11 +298,12 @@ void game_step(float dt, uint32_t held, uint32_t dn) {
 }
 
 #ifdef PROBE
+bool qa_in(float x, float y, float z, float r) { return blocked(x, y, z, r); }
 int off_wall(void) {                                                // checked against the drawn building parts, not the boxes the throw used
     int X = U(g.p.ax), Y = U(g.p.ay), Z = U(g.p.az), cx = fl(g.p.ax / AVE), cz = fl(g.p.az / ST); for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) { Cell *c = cell(cx + i, cz + j); for (int k = 0; k < c->n; k++) for (int q = 0; q < c->b[k].np; q++) { Part w = part_of(&c->b[k], q), *b = &w; if (Y < b->y0 || Y > b->y1) continue; int a = b->a + (b->c - b->a) * (Y - b->y0) / (b->y1 - b->y0), d = b->b + (b->d - b->b) * (Y - b->y0) / (b->y1 - b->y0), ex = abs(X - b->x) - a, ez = abs(Z - b->z) - d, e = ex > ez ? ex : ez; if (e > -20 && e < 20) return 0; } } return 1; }
 int car_stuck(void) { Ride *r = &g.ride; for (int i = 0; i < 3; i++) { const float *k = kinds[r->kind].ring; float X = r->x + sinf(r->yaw) * k[i], Z = r->z + cosf(r->yaw) * k[i]; if (wall_push(&X, &Z, r->y, kinds[r->kind].r - .65f) || zone(fl(X / AVE), fl(Z / ST)) == Z_RIVER) return 1; } return 0; }
 int robot; void probe(int cmd, float x, float y, float z, float yaw) {
-    if (cmd == 20) { robot = (int)x; return; }
+    if (cmd == 20) { extern uint32_t luck; robot = (int)x; if (y > 0) luck = (uint32_t)y * 7919; return; }
     if (cmd < 11 && g.place) return;
     if (cmd == 18) { g.mode = (int)x; return; } if (cmd == 19) { trk.at = x; trk.race = 0; moto_spot(x + trk.n, y, &rd.x, &rd.z, &rd.yaw); rd.y = place_h(rd.x, rd.z); rd.f = z; g.p.cam = rd.yaw; return; }
     if (cmd == 16) { sn.on = 0; best[0].combo = (1 << (int)x) - 1; Spot s; g.z = g.p.z = 700; if (snipe_nest(&s)) { probe(3, s.x + 1, s.y + .1f, s.z - z, s.yaw); g.p.state = P_GROUND; if (y > 0) snipe_open(); } return; } if (cmd == 17) { Person p; snipe_mark(&p); sn.ax = p.x + yaw; sn.az = p.z + x; sn.zoom = (int)y; return; }

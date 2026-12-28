@@ -82,7 +82,7 @@ Three doors in the city, each with its own sign on the map: a wheel, a board, a 
 
 | | Where | To ride | The point |
 |---|---|---|---|
-| The Roost | An arena in Midtown, west side | Pauraque, a dirt bike | A motocross course of nearly 2 km. Best lap, longest jump, best run of tricks; in Play, a race of two laps against three rivals |
+| The Roost | An arena in Midtown, west side | Pauraque, a dirt bike | A motocross course of 2 km. Best lap, longest jump, best run of tricks; in Play, a race of two laps against three rivals |
 | Coldwing | The cable car uptown, west side, or jump from Luna when she says so (stay aboard and she makes for it) | Noctule, a snowboard | Fastest run down, best run of tricks |
 | Underspan | Under the bridge, east bank | Pipistrelle, a skateboard | Best run of tricks, longest jump |
 

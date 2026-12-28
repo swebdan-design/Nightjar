@@ -64,7 +64,12 @@ typedef struct { int32_t combo; float lap, jump, spare; } PlaceBest;
 typedef struct { const char *name; float x, z, dx, dz, w, d; } Door;
 extern Rider rd; extern Place pk; extern PlaceBest best[4]; extern const Door doors[4];
 extern Game g;
-extern volatile int32_t dbg[48];
+#ifdef PROBE
+#define N_DBG 64
+#else
+#define N_DBG 48
+#endif
+extern volatile int32_t dbg[N_DBG];
 
 static inline float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 static inline float wrapf(float a) { while (a > PI_F) a -= 2 * PI_F; while (a < -PI_F) a += 2 * PI_F; return a; }
@@ -130,14 +135,14 @@ void rider_reset(void);
 // park.c
 #define PLACE_ROOM 108000             // of the lent room, the ground of a place
 #define TRK_W 8
-#define N_STN 960
+#define N_STN 1080
 #define N_RIVAL 3
 #define RACE_LAPS 2
 typedef struct { int16_t x, z, y, el, er, sl, sr; int8_t nx, nz, k; uint8_t f; } Stn;            // a station on the course, 1/32 units: el, er how far each edge is banked up, sl, sr the foot of the bank. f: a lip
 typedef struct { float s, o, v, x, y, z, vy, yaw, pitch, roll, up, gy, lane; bool air; } Rival;
 typedef struct { Stn *s; int16_t *h; uint8_t *tone; int n, race, lap, done, place; bool run, clock, off; float at, go, rub, t, lost; Rival r[N_RIVAL]; } Track;
 extern Track trk; void moto_load(uint8_t *mem); float moto_h(float x, float z); float moto_at(float x, float z, float *off); bool moto_walls(float *x, float *z); void moto_spot(float i, float o, float *x, float *z, float *yaw); void moto_reset(void); void moto_step(float dt);
-void under_load(uint8_t *mem, Mesh *m); float under_h(float x, float z); bool under_walls(float *x, float *z); int under_rails(const float (**R)[6]); bool on_stairs(float x, float z); void under_map(void (*r)(float, float, float, float, int)); bool under_bowl(int k, float *x, float *z, float *r);
+void under_load(uint8_t *mem, Mesh *m); bool under_post(float x, float y, float z, float r); void under_clear(float *x, float *z, float r); float under_h(float x, float z); bool under_walls(float *x, float *z); int under_rails(const float (**R)[6]); bool on_stairs(float x, float z); void under_map(void (*r)(float, float, float, float, int)); bool under_bowl(int k, float *x, float *z, float *r);
 // snipe.c: the contracts. on: 1 raising the rifle, 2 looking, 3 a round on its way, 4 done, 5 lost, 6 putting it away
 #define N_JOB 6
 typedef struct { int on, k, zoom, rounds, bus, dir, hit; bool hold, gasp, scared, begun; float t, t0, left, breath, nx, ny, nz, ax, az, D, mz, by, stop, pace, fall, hitf, alarm, kick, wx, wy, ix, iy, dx, dy, sayt; const char *say; Cam from, cam, shot; } Snipe;
