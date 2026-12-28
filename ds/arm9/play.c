@@ -246,7 +246,7 @@ void game_init(void) { g = (Game){.screen = SC_MENU, .o = {1, .92f, .25f, .35f},
 
 void game_step(float dt, uint32_t held, uint32_t dn) {
     if (shut_step(dt, &held, &dn)) { g.t += dt; return; }
-    static float tuned[2] = {1, .92f}; if (tuned[0] != g.o.height || tuned[1] != g.o.density) { tuned[0] = g.o.height; tuned[1] = g.o.density; city_reset(); solids_reset(); if (!g.ride.in && !g.fleet[g.ride.kind].away) g.ride.y = ground(g.ride.x, g.ride.z, 900); }
+    if (city_tune(g.o.height, g.o.density)) { solids_reset(); if (!g.ride.in && !g.fleet[g.ride.kind].away) g.ride.y = ground(g.ride.x, g.ride.z, 900); }
     if (!g.place) { fleet_step(dt); place_check(); }
     g.t += dt; if (g.t > 3000) g.t -= 3000; if (!g.place) { float px = g.p.on ? g.p.x : g.x, pz = g.p.on ? g.p.z : g.z; float py = g.p.on ? g.p.y : g.y; if (py < 125) traffic(dt, px, pz); if (py < 100) crowd(px, pz); else n_folk = 0; } if (!g.touch) { g.bend *= .79f; g.swell = down(g.swell, dt * .09f); } g.mix = clampf(g.mix + (g.p.on ? dt : -dt) * 1.3f, 0, 1);
     album_step(dt); int was = g.screen;

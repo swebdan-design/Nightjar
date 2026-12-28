@@ -5,6 +5,12 @@
 static Cell cache[NCELL];
 static uint32_t stamp = 1;
 void city_reset(void) { stamp++; }
+// when the city is tuned the blocks change a few at a time, or a slider being dragged would rebuild every tower in sight on every frame.
+// A block waiting its turn keeps its old shape, and a new setting waits until the last one has reached everything in view
+static float tall_ = 1, thick_ = .92f; static int left_ = 20; static bool late_;
+bool city_tune(float height, float density) {
+    bool busy = late_, was = busy; late_ = false; left_ = 20; static bool wave; if (busy) { wave = true; return false; }
+    if (tall_ != height || thick_ != density) { tall_ = height; thick_ = density; stamp++; wave = true; return true; } bool end = wave && !was; wave = false; return end; }
 static bool lent;                                                   // while a place has the memory, no one may look a block up: it would write over the place
 uint8_t *city_lend(void) { lent = true; return (uint8_t *)cache; }
 void city_back(void) { lent = false; memset(cache, 0, sizeof cache); stamp++; }
@@ -40,7 +46,7 @@ static void build(Bld *q, float x, float z, float w, float d, float h, int type)
 Cell *cell(int cx, int cz) {
     static Cell none; if (lent) return &none;
     Cell *c = &cache[((uint32_t)cx * 31 + (uint32_t)cz) & (NCELL - 1)];
-    if (c->stamp == stamp && c->cx == cx && c->cz == cz) return c;
+    if (c->cx == cx && c->cz == cz && c->stamp) { if (c->stamp == stamp) return c; if (left_ <= 0) { late_ = true; return c; } left_--; }
     c->stamp = stamp; c->cx = cx; c->cz = cz; c->n = 0;
     int n = zone(cx, cz), z = imod(cz, LOOP); float X = cx * AVE + AVE / 2, Z = cz * ST + ST / 2;
     if (n == Z_RIVER || n == Z_PARK) return c;
@@ -49,8 +55,8 @@ Cell *cell(int cx, int cz) {
     if (s) { build(&c->b[c->n++], X, Z, s == 4 ? 17 : 13, s == 6 ? 15 : 13, s == 4 ? 158 : s == 5 ? 148 : 62, s); return c; }
     static const uint8_t tall[] = {0, 20, 0, 105, 26, 118, 48}, base[] = {0, 9, 0, 34, 14, 38, 26};
     for (int k = 0; k < 2; k++) {
-        if (hashf(cx * 2 + k, z, 1) > g.o.density) continue;
-        float r = hashf(cx * 2 + k, z, 2), h = (base[n] + r * r * tall[n]) * g.o.height;
+        if (hashf(cx * 2 + k, z, 1) > thick_) continue;
+        float r = hashf(cx * 2 + k, z, 2), h = (base[n] + r * r * tall[n]) * tall_;
         bool edge = z >= 33 && z <= 46 && (cx == -3 || cx == 2);
         int t = edge && h < 90 ? 3 : h < 46 ? 1 : hashf(cx, z, 5 + k) < .5f ? 2 : 0;
         build(&c->b[c->n++], X + (k ? 16 : -16), Z, 12.5f + hashf(cx, z, 3 + k) * 2.5f, 12 + hashf(cx, z, 7 + k) * 2, h, t);

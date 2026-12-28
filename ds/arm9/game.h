@@ -76,7 +76,7 @@ static inline float hashf(int x, int z, int k) { return H16(x, z, k) * (1.0f / 6
 // city.c
 int zone(int cx, int cz);
 Cell *cell(int cx, int cz);
-void city_reset(void);
+void city_reset(void); bool city_tune(float height, float density);
 void city_back(void);
 uint8_t *city_lend(void);                                       // the block cache, while a place needs the room
 int deck_near(float x, float z, float *cx, float *cz, float *hw);     // bridge deck

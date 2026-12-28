@@ -23,7 +23,7 @@ const Pilot = (() => {
     dive: { pit: 1.45, lean: 0, th: [-.1, .2], kn: [.15, .5], q: [-.4, -.4], el: [.1, .1], out: .14 } };
   const cache = new Map();
   function sprite(k, rel, pose, ph = 0, bank = 0, tilt = .2) {
-    const dir = mod(Math.round(rel / TAU * 8), 8), f = pose === 'run' ? mod(Math.floor(ph * 8), 8) : pose === 'glide' || pose === 'idle' ? mod(Math.floor(ph * 2), 2) : 0, b = Math.round(bank * 3), key = [k, dir, pose, f, b, tilt].join();
+    const dir = pose === 'glide' ? mod(Math.round(rel / TAU * 16) / 2, 8) : mod(Math.round(rel / TAU * 8), 8), f = pose === 'run' ? mod(Math.floor(ph * 8), 8) : pose === 'glide' || pose === 'idle' ? mod(Math.floor(ph * 2), 2) : 0, b = Math.round(bank * 3), key = [k, dir, pose, f, b, tilt].join();
     if (cache.has(key)) return cache.get(key); if (cache.size > 900) cache.clear();
     const S = k * H, R = Math.ceil(S * 1.25) + 2, W = R * 2 + 1, px = new Uint8Array(W * W), zb = new Float32Array(W * W).fill(-99), a = dir / 8 * TAU, ca = Math.cos(a), sa = Math.sin(a), ct = Math.cos(tilt), st = Math.sin(tilt), cb = Math.cos(b / 3), sb = Math.sin(b / 3);
     // local x right, y up, z forward -> screen. Direction 0 is seen from behind

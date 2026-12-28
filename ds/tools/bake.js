@@ -21,7 +21,7 @@ const tex = {
 };
 function road(x, m, kerb, len, edge, ave) {
   const ax = Math.abs(x); if (ax > kerb) return 10; if (ax > kerb - .5) return 11;
-  if (ax < kerb - 1) { if (Math.abs(m - edge) < 1.3 || Math.abs(m - len + edge) < 1.3) return mod(x, 2.4) < 1.3 ? 13 : 8; if (m > edge + 3 && m < len - edge - 3 && (ave ? Math.abs(ax - 4.1) < .22 && mod(m, 7) < 3.5 : ax < .25)) return 12; if (DS.hash(x * .7 | 0, m * .35 | 0, 6) > .9) return 9; }
+  if (ax < kerb - 1) { if (Math.abs(m - edge) < 1.3 || Math.abs(m - len + edge) < 1.3) return mod(x, 2.4) < 1.3 ? 13 : 8; if (m > edge + 3 && m < len - edge - 3 && (ave ? Math.abs(ax - 4.1) < .34 && mod(m, 7) < 3.5 : ax < .36)) return 12; }
   return 8;
 }
 bins.tex16 = Buffer.concat(Object.entries(tex).map(([n, [w, h, f]]) => { out.push([n, w, h]); return pack(w, h, 4, f); }));
@@ -30,12 +30,15 @@ bins.tex16 = Buffer.concat(Object.entries(tex).map(([n, [w, h, f]]) => { out.pus
 const signs = DS.SIGNS.map(w => pack(16, 64, 2, (x, y) => { const u = (x + .5) / 16, v = (y + .5) / 64, n = w.length, k = (v - .04) / .92 * n; return u < .09 || u > .91 || v < .025 || v > .975 || w[Math.floor(k)]?.[Math.floor(mod(k, 1) * 9 - 1)]?.[Math.floor(u * 7 - 1)] ? 2 : 1; }));
 const body = brolly => pack(16, 32, 2, (x, y) => { const X = (x - 7.5) / 8 * 1.1, Y = (31.5 - y) / 32 * 3.6, a = Math.abs(X); if (brolly && Y > 2.7 && Y < 3.35 && a < 1.0 - (Y - 2.7) * .9) return 2; if (Y > 2.05 && Y < 2.62 && a < .27) return Y < 2.5 && Y > 2.15 ? 2 : 1; return Y < 2.05 && a < .38 && !(Y < .8 && a < .07) ? 1 : 0; });
 const dot = pack(16, 16, 2, (x, y) => Math.hypot(x - 7.5, y - 7.5) < 7.6 ? 2 : 0);
-const K = 16, frame = (pose, d, ph, bank, w, tilt) => { const S = Pilot.sprite(K, d / 8 * Math.PI * 2, pose, ph, bank, tilt), foot = Math.round(pose === 'glide' ? S.R : S.foot), base = pose === 'glide' ? 32 : 61; return pack(w, 64, 2, (x, y) => { const X = x - w / 2 + S.R, Y = y - base + foot, v = X >= 0 && Y >= 0 && X < S.W && Y < S.W ? S.px[Y * S.W + X] : 0; return v === 0 ? 0 : v < 3 ? 1 : 2; }); };
+const K = 16, frame = (pose, d, ph, bank, w, tilt) => { const S = Pilot.sprite(K, d / 8 * Math.PI * 2, pose, ph, bank, tilt), foot = Math.round(S.foot), base = pose === 'glide' ? 32 : 61; return pack(w, 64, 2, (x, y) => { const X = x - w / 2 + S.R, Y = y - base + foot, v = X >= 0 && Y >= 0 && X < S.W && Y < S.W ? S.px[Y * S.W + X] : 0; return v === 0 ? 0 : v < 3 ? 1 : 2; }); };
 const POSES = [['idle', 0], ...Array.from({ length: 8 }, (_, i) => ['run', (i + .5) / 8]), ['jump', 0], ['fall', 0], ['land', 0], ['call', 0]], man = [];
 for (const [p, ph] of POSES) for (let d = 0; d < 8; d++) man.push(frame(p, d, ph, 0, 64, .2));
-const glide = []; for (let b = -2; b <= 2; b++) for (const d of [7, 0, 1]) glide.push(frame('glide', d, 0, b / 3, 128, .55));
+// flying pictures are drawn smaller than life, so their pale edge is two dots thick or it would break up
+const thick = (S, X, Y) => { const at = (x, y) => x >= 0 && y >= 0 && x < S.W && y < S.W ? S.px[y * S.W + x] : 0, v = at(X, Y); if (v) return v < 3 ? 1 : 2; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (at(X + i, Y + j) === 4) return 2; return 0; };
+const wings = (d, ph) => { const S = Pilot.sprite(K, d / 8 * Math.PI * 2, 'glide', ph, 0, .55), foot = Math.round(S.foot); return pack(128, 64, 2, (x, y) => thick(S, x - 64 + S.R, y - 32 + foot)); };
+const glide = []; for (const d of [7, 7.5, 0, .5, 1]) for (const ph of [0, .5]) glide.push(wings(d, ph));      // level: the game rolls him itself
 // swinging: seen from behind and a little to either side; the body's middle sits at the middle of the picture so it can turn with the line
-const rig = []; for (const p of ['throw', 'swing0', 'swing1', 'swing2', 'swing3', 'swing4', 'swing5', 'launch', 'flip0', 'flip1', 'flip2', 'flip3', 'dive']) for (const d of [7, 0, 1]) { const S = Pilot.sprite(K, d / 8 * Math.PI * 2, p, 0, 0, .2), mid = Math.round(S.foot - .55 * .98 * K * 2.7); rig.push(pack(64, 64, 2, (x, y) => { const X = x - 32 + S.R, Y = y - 32 + mid, v = X >= 0 && Y >= 0 && X < S.W && Y < S.W ? S.px[Y * S.W + X] : 0; return v === 0 ? 0 : v < 3 ? 1 : 2; })); }
+const rig = []; for (const p of ['throw', 'swing0', 'swing1', 'swing2', 'swing3', 'swing4', 'swing5', 'launch', 'flip0', 'flip1', 'flip2', 'flip3', 'dive']) for (const d of [7, 0, 1]) { const S = Pilot.sprite(K, d / 8 * Math.PI * 2, p, 0, 0, .2), mid = Math.round(S.foot - .55 * .98 * K * 2.7); rig.push(pack(64, 64, 2, (x, y) => thick(S, x - 32 + S.R, y - 32 + mid))); }
 global.bakeEnv = { DS, pack }; const street = require('./street_art.js'); let at = Buffer.concat([...signs, body(0), body(1), dot, ...man, ...glide, ...rig]).length; const extra = []; for (const [n, l] of street.parts) { extra.push(`#define ${n} ${at}`); at += Buffer.concat(l).length; }
 bins.tex4 = Buffer.concat([...signs, body(0), body(1), dot, ...man, ...glide, ...rig, ...street.parts.flatMap(p => p[1])]);
 

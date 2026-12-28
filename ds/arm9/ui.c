@@ -5,7 +5,8 @@
 #define TILES ((volatile uint32_t *)0x06200800)
 #define MAP ((volatile uint16_t *)0x06200000)
 #define buf ((uint8_t (*)[256])SPARE)                          // the strip being drawn, in lent memory
-static int y0_, band; static Game s; static bool on_[6]; static int lev[6]; static int last_screen = -1;
+static int y0_, band; static Game s; static bool on_[6]; static int pen = -1, whole;          // where the stylus is, and strips still to draw of a page just opened
+ static int lev[6]; static int last_screen = -1;
 enum { CREAM = 255, HOT = 180, DIM = 255, MID = 130, DEEP = 10, BG = 0 };
 
 void ui_init(void) {
@@ -178,17 +179,19 @@ ITCM_CODE __attribute__((target("arm"), noinline, optimize("O3"))) static void b
 }
 #pragma GCC pop_options
 void ui_draw(void) {
-    if (g.screen != last_screen) { last_screen = g.screen; band = 0; for (int i = 0; i < 25; i++) for (int y = 3; y < 8; y++) { int x = 1 + i / 5 * 6 + i % 5, t = y * 32 + x; MAP[t] = (t + 64) | (g.screen == SC_TUNE ? (i / 5 + 1) << 12 : 0); } }
+    if (g.screen != last_screen) { last_screen = g.screen; band = 0; whole = 4; for (int i = 0; i < 25; i++) for (int y = 3; y < 8; y++) { int x = 1 + i / 5 * 6 + i % 5, t = y * 32 + x; MAP[t] = (t + 64) | (g.screen == SC_TUNE ? (i / 5 + 1) << 12 : 0); } }
     static bool was; bool load = shut.on && shut.s > 0 && !(shut.done && shut.t >= shut.hold); if (load != was) { was = load; band = 0; }
-    if (!band) { s = g; for (int i = 0; i < 6; i++) { on_[i] = !g.mute[i]; lev[i] = music_level(i); } }
-    y0_ = band * 48; memset(buf, BG, SPARE_PAGE); s.touch = g.touch; s.bend = g.bend; s.swell = g.swell;
+    // under the stylus the strip is drawn at once, turn about with the rest, so a slider keeps up with the hand
+    static int turn; int now = band; bool quick = pen >= 0 && !load && whole <= 0 && ++turn % 3; if (quick) { now = pen / 48; int r = pen % 48; if (turn % 3 == 2) now += r < 18 ? -1 : r > 27 ? 1 : 0; if (now < 0 || now > 3) now = pen / 48; } pen = -1; whole--;
+    if (!now || quick) { s = g; for (int i = 0; i < 6; i++) { on_[i] = !g.mute[i]; lev[i] = music_level(i); } }
+    y0_ = now * 48; memset(buf, BG, SPARE_PAGE); s.touch = g.touch; s.bend = g.bend; s.swell = g.swell;
     if (load) { loading(); shut.low++; }
     else if (s.screen == SC_FLY) fly(); else if (s.screen == SC_MENU) menu(); else if (s.screen == SC_SCORE) score(); else if (s.screen == SC_SYNTH) synth(); else if (s.screen == SC_SEQ) melody(); else if (s.screen == SC_ALBUM) album(); else if (s.screen == SC_ABOUT) about(); else tune();
-    blit(y0_); band = (band + 1) & 3;
+    blit(y0_); if (!quick) band = (band + 1) & 3;
 }
 #pragma GCC optimize("Os")
 void ui_touch(int x, int y, bool first) {
-    if (shut.on) return;
+    if (shut.on) return; pen = y < 0 ? 0 : y > 191 ? 191 : y;
     if (g.screen < SC_TUNE && (first ? y > 164 : g.touch)) { g.touch = true; g.bend = clampf((x - 128) / 112.0f, -1, 1) * 2; g.swell = clampf(g.swell + .03f, 0, 1); }
     else if (g.screen == SC_FLY && hang.on) { if (first && hang.on == 2) { if (y > 136 && y < 164) pilot_button(); else if (x < 130 && y > 8 && y < 129) hang_walk((y - 9) / 12); else if (x > 136 && y > 114 && y < 136) hang_up(); } }
     else if (g.screen == SC_FLY && g.place) { if (first && y > 136 && y < 164) pilot_button(); else if (first && y > 116 && y < 136 && x > 136) pk.notes = !pk.notes; }

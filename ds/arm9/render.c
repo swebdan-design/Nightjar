@@ -36,9 +36,9 @@ void render_init(void) {
     // one 16-colour palette for every step of fog, height band and window state
     for (int f = 0; f < FOGS; f++) { float fg = fogat(f); flatfog[f] = (uint8_t)(fg * 255);
         for (int l = 0; l < 3; l++) for (int s = 0; s < 2; s++) {
-            uint16_t *p = &texpal[(f * 6 + l * 2 + s) * 16]; float k = l == 0 ? .05f : l == 1 ? .22f : .75f; float out = f < 14 ? 0 : f > 25 ? 1 : (f - 14) / 12.0f;
+            uint16_t *p = &texpal[(f * 6 + l * 2 + s) * 16]; float k = l == 0 ? .05f : l == 1 ? .22f : .75f; float out = f < 11 ? 0 : f > 19 ? 1 : (f - 11) / 9.0f;
             float win = 255 + (220 - 255) * fg * .45f, dark = fogged((int)(72 * fmaxf(0, k - .05f)), fg); win += (dark - win) * out;       // far windows fade away
-            p[0] = g5(fogged(72 * k, fg)); p[1] = g5(fogged(72 * (k + .1f), fg)); p[2] = g5(win); p[3] = g5(dark); p[4] = g5(s ? win : dark);
+            p[0] = g5(fogged(72 * k, fg)); p[1] = p[0]; p[2] = g5(win); p[3] = g5(dark); p[4] = g5(s ? win : dark);
             p[5] = g5(l == 0 ? fogged(72, fg * .4f) : 250); p[6] = g5(fogged(0, fg)); p[7] = g5(fogged(110, fg * .4f));
             static const float road[] = {.1f, .26f, .3f, .5f, .75f, .9f}; for (int i = 0; i < 6; i++) p[8 + i] = g5(fogged((int)(220 * road[i]), fg));
         } }
@@ -56,7 +56,7 @@ void render_init(void) {
     for (int i = 0; i < 16; i++) MATRIX_LOAD4x4 = m[i];
     MATRIX_CONTROL = GL_MODELVIEW;
     static const uint8_t bayer[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
-    for (int y = 0; y < 4; y++) for (int v = 0; v < 32; v++) { static const uint8_t K[32] = {0, 0, 0, 0, 1, 2, 2, 2, 3, 4, 4, 4, 5, 6, 7, 8, 8, 8, 9, 10, 11, 12, 12, 12, 13, 14, 14, 14, 15, 16, 16, 16}; int k = K[v]; uint32_t w = 0; for (int x = 0; x < 4; x++) w |= (uint32_t)(bayer[y * 4 + x] < k ? 2 : 1) << (x * 8); inktab[y][v] = w; }
+    for (int y = 0; y < 4; y++) for (int v = 0; v < 32; v++) { static const uint8_t K[32] = {0, 0, 0, 0, 0, 2, 2, 2, 4, 4, 4, 4, 4, 8, 8, 8, 8, 8, 8, 8, 12, 12, 12, 12, 12, 12, 16, 16, 16, 16, 16, 16}; int k = K[v]; uint32_t w = 0; for (int x = 0; x < 4; x++) w |= (uint32_t)(bayer[y * 4 + x] < k ? 2 : 1) << (x * 8); inktab[y][v] = w; }
     bg = bgInit(2, BgType_Bmp8, BgSize_B8_256x256, 0, 0); REG_DISPCNT &= ~DISPLAY_BG0_ACTIVE;         // the 3D layer itself is never shown
     dmaFillWords(0x01010101, BG_GFX, 0x20000); shown = 0; page = (u16 *)BG_GFX + 0x8000; set_tint(0);
 }
@@ -202,7 +202,9 @@ static void luna(int f) {
 }
 static void pilot(const Cam *c) {
     const Pilot *p = &g.p; int d = ((int)((p->yaw - c->yaw) / (2 * PI_F) * 8 + 800.5f)) & 7, w = 64 * 32 / MAN_K, h = 64 * 32 / MAN_K; poly_id(57, 31);
-    if (p->pose == POSE_GLIDE) { int b = (int)(p->bank * 3 + 10.5f) - 10; if (b < -2) b = -2; if (b > 2) b = 2; int side = d == 7 || d == 6 || d == 5 ? 0 : d == 0 ? 1 : 2; tex2(S_GLIDE + ((b + 2) * 3 + side) * 2048, 4, 3); bill(U(p->x), U(p->y) - h / 2 + 24, U(p->z), w * 2, h, 128, 64); }
+    if (p->pose == POSE_GLIDE) {                                 // wings out, rolled as far as he is banked
+        int s5 = (int)floorf(wrapf(p->yaw - c->yaw) * (8 / PI_F) + 2.5f), sn = (int)(sinf(p->bank) * 4096), cn = (int)(cosf(p->bank) * 4096), X_ = U(p->x), Y_ = U(p->y) + 14, Z_ = U(p->z); s5 = s5 < 0 ? 0 : s5 > 4 ? 4 : s5;
+        tex2(S_GLIDE + (s5 * 2 + ((int)(g.t * 1.6f) & 1)) * 2048, 4, 3); static const int8_t q[4][2] = {{-1, -1}, {-1, 1}, {1, 1}, {1, -1}}; for (int i = 0; i < 4; i++) { int a = q[i][0] * w, b = q[i][1] * h / 2, X = (a * cn + b * sn) >> 12, Y = (b * cn - a * sn) >> 12; T(q[i][0] > 0 ? 2048 : 0, q[i][1] > 0 ? 0 : 1024); V(X_ + (rx * X >> 12), Y_ + Y, Z_ + (rz * X >> 12)); } COUNT(1); }
     else if (p->pose == POSE_RIG) {                                 // turned with his body, and mirrored so the hand on the line is the near one
         float h_[3], m[3]; pilot_hand(h_, m); bool sw = ON_LINE(p); float side = sw ? (p->bx * rx + p->bz * rz) / 4096 : clampf(p->bank * .5f, -.5f, .5f), up = sw ? p->by : 1, L = sqrtf(side * side + up * up); if (L < .05f) L = 1; int sn = (int)(side / L * 4096), cn = (int)(up / L * 4096), r = w / 2, mx = U(m[0]), my = U(m[1]), mz = U(m[2]); bool flip = p->side < 0; int s3 = d == 0 || d == 4 ? 1 : d > 4 ? 0 : 2; if (flip) s3 = 2 - s3;
         tex2(S_RIG + (p->rig * 3 + s3) * 1024, 3, 3); static const int8_t q[4][2] = {{-1, -1}, {-1, 1}, {1, 1}, {1, -1}}; for (int i = 0; i < 4; i++) { int a = q[i][0] * r, b = q[i][1] * r, X = (a * cn + b * sn) >> 12, Y = (b * cn - a * sn) >> 12; T((q[i][0] > 0) != flip ? 1024 : 0, q[i][1] > 0 ? 0 : 1024); V(mx + (rx * X >> 12), my + Y, mz + (rz * X >> 12)); } COUNT(1); }
