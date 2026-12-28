@@ -23,6 +23,8 @@ static float fogat(int step) { float z = (step + .5f) / FOGS; return z * (2 - z)
 static uint8_t flatfog[FOGS];                                      // 0..255 fog amount per step
 static uint32_t inktab[4][32] __attribute__((section(".dtcm")));
 static u16 *page; static int shown, bg;
+#define TAG 0x4000                                                  // whoever is being played is drawn with his blue turned over. Only the red is ever inked, so nobody sees it but focus()
+static int tag_;
 
 void unpack(const uint8_t *s, volatile uint16_t *d, int n) {              // video memory takes no single bytes, so they go in pairs
     int at = 0, half = 0; for (int f = 0, bits = 0; at < n; bits--) { if (!bits) { f = *s++; bits = 8; } int len = 1, back = 0, v = 0; if (f >> (bits - 1) & 1) { len = (*s >> 4) + 3; back = ((s[0] & 15) << 8 | s[1]) + 1; s += 2; } else v = *s++;
@@ -42,7 +44,7 @@ void render_init(void) {
             p[5] = g5(l == 0 ? fogged(72, fg * .4f) : 250); p[6] = g5(fogged(0, fg)); p[7] = g5(fogged(110, fg * .4f));
             static const float road[] = {.1f, .26f, .3f, .5f, .75f, .9f}; for (int i = 0; i < 6; i++) p[8 + i] = g5(fogged((int)(220 * road[i]), fg));
         } }
-    uint16_t *q = &texpal[PAL16_N * 16]; q[0] = 0; q[1] = 0; q[2] = 0x7FFF; q[3] = 13 * 0x421;
+    uint16_t *q = &texpal[PAL16_N * 16]; q[0] = 0; q[1] = 0; q[2] = 0x7FFF; q[3] = 13 * 0x421; for (int i = 0; i < 4; i++) q[4 + i] = q[i] ^ TAG;
     dmaCopyHalfWords(3, texpal, VRAM_E, (PAL16_N * 16 + 16) * 2);
     vramSetBankC(VRAM_C_TEXTURE_SLOT0); vramSetBankD(VRAM_D_TEXTURE_SLOT1); vramSetBankE(VRAM_E_TEX_PALETTE);
     glInit();
@@ -68,10 +70,32 @@ void cold_photo(void) {                                             // the owl's
 void top_flip(void) { bgSetMapBase(bg, shown ? 0 : 4); shown ^= 1; page = (u16 *)BG_GFX + (shown ? 0 : 0x8000); }
 
 ITCM_CODE __attribute__((target("arm"), noinline, optimize("O3"))) static void ink_rows(const uint32_t *s, uint32_t *d, int y, int n) {
+    register const uint32_t *in __asm__("r0") = s; register uint32_t *out __asm__("r1") = d;                    // video memory is quickest read four words at a breath
     for (; n--; y++) { const uint32_t *t = inktab[y & 3];
-        for (int x = 64; x--;) { uint32_t a = *s++, b = *s++; *d++ = (t[a & 31] & 0xFF) | (t[a >> 16 & 31] & 0xFF00) | (t[b & 31] & 0xFF0000) | (t[b >> 16 & 31] & 0xFF000000); } }
+        for (int x = 32; x--;) { register uint32_t a __asm__("r4"), b __asm__("r5"), c __asm__("r6"), e __asm__("r7"); __asm__ volatile("ldmia %0!, {r4-r7}" : "+r"(in), "=r"(a), "=r"(b), "=r"(c), "=r"(e) : : "memory");
+            uint32_t p = (t[a & 31] & 0xFF) | (t[a >> 16 & 31] & 0xFF00) | (t[b & 31] & 0xFF0000) | (t[b >> 16 & 31] & 0xFF000000), q = (t[c & 31] & 0xFF) | (t[c >> 16 & 31] & 0xFF00) | (t[e & 31] & 0xFF0000) | (t[e >> 16 & 31] & 0xFF000000);
+            register uint32_t p_ __asm__("r4") = p, q_ __asm__("r5") = q; __asm__ volatile("stmia %0!, {r4, r5}" : "+r"(out) : "r"(p_), "r"(q_) : "memory"); } }
 }
-void ink_pass(void) { for (int y = 0; y < 192; y += 32) { ink_rows((uint32_t *)VRAM_B + y * 128, (uint32_t *)page + y * 64, y, 32); music_pump(); } }
+// Whoever is being played stands clear of the picture behind: a paper line round him, an ink line round that, and no dots on him when he is small.
+// A look at every fourth dot, near where he was, finds him; then one bit a dot, and the lines are whole rows shifted and combined
+ITCM_CODE __attribute__((target("arm"), noinline, optimize("O3"))) static void focus(void) {
+    const uint16_t *src = VRAM_B; int x0 = 999, x1 = -1, y0 = 999, y1 = -1; static int bx0, bx1 = 255, by0, by1 = 191;       // where he was last time, and room to move
+    for (int y = (by0 & ~3) + 2; y <= by1; y += 4) { const uint16_t *s = src + y * 256; for (int x = (bx0 & ~3) + (y >> 1 & 2); x <= bx1; x += 4) { uint32_t v = s[x]; if (((v >> 10 ^ v) & 31) == 16) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; } } }
+    if (x1 < 0) { bx0 = by0 = 0; bx1 = 255; by1 = 191; return; } bx0 = x0 < 28 ? 0 : x0 - 28; bx1 = x1 > 227 ? 255 : x1 + 28; by0 = y0 < 28 ? 0 : y0 - 28; by1 = y1 > 163 ? 191 : y1 + 28; x0 = (x0 - 8) & ~31; if (x0 < 0) x0 = 0; x1 += 8; if (x1 > 255) x1 = 255; y0 = y0 < 8 ? 0 : y0 - 8; y1 = y1 > 183 ? 191 : y1 + 8;
+    int n = ((x1 - x0) >> 5) + 1; bool small = y1 - y0 < 84; static uint32_t m[5][10] __attribute__((section(".dtcm"))); for (int i = 0; i < 5; i++) for (int k = 0; k < 10; k++) m[i][k] = 0;       // five rows of him, the middle one is being drawn
+    for (int y = y0 - 2; y <= y1; y++) { uint32_t *r = m[(y + 2) % 5]; const uint16_t *s = src + (y + 2) * 256 + x0; if (y + 2 > 191) for (int k = 1; k <= n; k++) r[k] = 0;
+        else for (int k = 1; k <= n; k++) { uint32_t b = 0; for (int i = 0; i < 32; i += 2) { uint32_t a = *(const uint32_t *)s; s += 2; if (((a >> 10 ^ a) & 31) == 16) b |= 1u << i; if (((a >> 26 ^ a >> 16) & 31) == 16) b |= 2u << i; } r[k] = b; }
+        if (y < y0) continue; const uint32_t *A = m[(y + 3) % 5], *B = m[(y + 4) % 5], *C = m[y % 5], *D = m[(y + 1) % 5], *E = r;                 // two above, one above, this, one below, two below
+        for (int k = 1; k <= n; k++) { uint32_t c = C[k], any = A[k] | B[k] | c | D[k] | E[k] | C[k - 1] >> 30 | C[k + 1] << 30; if (!any) continue;
+#define LF(R) (R[k] << 1 | R[k - 1] >> 31)
+#define RT(R) (R[k] >> 1 | R[k + 1] << 31)
+#define L2(R) (R[k] << 2 | R[k - 1] >> 30)
+#define R2(R) (R[k] >> 2 | R[k + 1] << 30)
+            uint32_t l = LF(C), t = RT(C), one = l | t | B[k] | D[k], in = (l & t) | (B[k] & D[k]), two = L2(C) | R2(C) | A[k] | E[k] | LF(B) | RT(B) | LF(D) | RT(D), line = one & ~c & ~in, edge = two & ~one & ~c, all = line | edge | (small ? c : 0); if (!all) continue;
+            const uint16_t *q = src + y * 256 + x0 + (k - 1) * 32; u16 *p = page + y * 128 + (x0 >> 1) + (k - 1) * 16;
+            for (int i = 0; i < 16; i++, all >>= 2, line >>= 2, edge >>= 2) { if (!(all & 3)) continue; uint32_t v = p[i]; if (all & 1) v = (v & 0xFF00) | (line & 1 || (!(edge & 1) && (q[i * 2] & 31) > 11) ? 2 : 1); if (all & 2) v = (v & 0xFF) | (line & 2 || (!(edge & 2) && (q[i * 2 + 1] & 31) > 11) ? 0x200 : 0x100); p[i] = v; } } }
+}
+void ink_pass(void) { for (int y = 0; y < 192; y += 32) { ink_rows((uint32_t *)VRAM_B + y * 128, (uint32_t *)page + y * 64, y, 32); music_pump(); } focus(); }
 
 // ---------------------------------------------------------------- 2D over the finished picture
 static inline void px(int x, int y, int c) { if ((unsigned)x > 255 || (unsigned)y > 191) return; u16 *p = page + y * 128 + (x >> 1); *p = x & 1 ? (*p & 0xFF) | c << 8 : (*p & 0xFF00) | c; }
@@ -101,16 +125,16 @@ void top_rain(float amount, float t) { int n = (int)(amount * 60), T = (int)(t *
 static inline void V(int x, int y, int z) { x -= ox; z -= oz; GFX_VERTEX16 = (uint32_t)y << 16 | (x & 0xFFFF); GFX_VERTEX16 = z & 0xFFFF; }
 static inline void T(int u, int v) { GFX_TEX_COORD = (uint32_t)v << 16 | (u & 0xFFFF); }     // sixteenths of a texel
 static inline void poly_id(int id, int alpha) { GFX_POLY_FORMAT = POLY_ALPHA(alpha) | POLY_CULL_NONE | POLY_ID(id) | BIT(12) | BIT(13); GFX_BEGIN = GL_QUADS; }
-static inline void notex(int grey) { GFX_TEX_FORMAT = 0; int c = grey >> 3; GFX_COLOR = c | c << 5 | c << 10; }
+static inline void notex(int grey) { GFX_TEX_FORMAT = 0; int c = grey >> 3; GFX_COLOR = (c | c << 5 | c << 10) ^ tag_; }
 static int lit_;                                                  // 1 when a boom has woken the street: every window on
 static inline void tex(int off, int sx, int sy, int pal) { pal |= lit_; GFX_TEX_FORMAT = (off >> 3) | sx << 20 | sy << 23 | GL_RGB16 << 26 | BIT(16) | BIT(17); GFX_PAL_FORMAT = pal * 2; GFX_COLOR = 0x7FFF; }   // 16-colour palettes sit 32 bytes apart
-static inline void tex2(int off, int sx, int sy) { GFX_TEX_FORMAT = ((0x8000 + off) >> 3) | sx << 20 | sy << 23 | GL_RGB4 << 26 | BIT(29); GFX_PAL_FORMAT = PAL16_N * 4; GFX_COLOR = 0x7FFF; }
+static inline void tex2(int off, int sx, int sy) { GFX_TEX_FORMAT = ((0x8000 + off) >> 3) | sx << 20 | sy << 23 | GL_RGB4 << 26 | BIT(29); GFX_PAL_FORMAT = PAL16_N * 4 + (tag_ ? 1 : 0); GFX_COLOR = 0x7FFF; }
 #define FOGPAL(f, l) (((f) * 3 + (l)) * 2 + lit)
 static int lit;
 static inline int fl8(int v, int f) { return v + ((220 - v) * flatfog[f] >> 8); }
 #define COUNT(n) (st_polys += (n), st_verts += 4 * (n))
 
-static int next_id(int dist) { if (dist < 166 * 32) { near_id = near_id >= 31 ? 8 : near_id + 1; return near_id; } far_id = far_id >= 55 ? 32 : far_id + 1; return far_id; }
+static int next_id(int dist) { if (dist < 132 * 32) { near_id = near_id >= 31 ? 8 : near_id + 1; return near_id; } far_id = far_id >= 45 ? 32 : far_id + 1; return far_id; }
 
 // an upright box: only the sides facing the camera are sent
 static void box(int x, int z, int a, int b, int y0, int y1, int mat, int f, int light, int grey) {
@@ -175,10 +199,10 @@ static void jet(float x, float y, float z, float yaw, float pitch, float roll, f
 #define ROW(px_, py_, pz_) { float a = px_ * cr - py_ * sr, b = px_ * sr + py_ * cr, YY = b * cp + pz_ * sp, ZZ = pz_ * cp - b * sp; MATRIX_MULT4x3 = (int)((a * cy + ZZ * sy) * s); MATRIX_MULT4x3 = (int)(YY * s); MATRIX_MULT4x3 = (int)((ZZ * cy - a * sy) * s); }
     ROW(1.0f, 0.0f, 0.0f) ROW(0.0f, 1.0f, 0.0f) ROW(0.0f, 0.0f, 1.0f)
     MATRIX_MULT4x3 = U(x) - ox; MATRIX_MULT4x3 = U(y); MATRIX_MULT4x3 = U(z) - oz;
-    if (g.craft) { const Mesh *M = mesh_craft(g.craft); int id = -1; for (int i = 0; i < M->nf; i++) { if (M->id[i] != id) { id = M->id[i]; poly_id(id, 31); GFX_TEX_FORMAT = 0; } GFX_COLOR = (M->t[i] & 31) * 0x421; for (int k = 0; k < 4; k++) { const int16_t *p = M->v + M->f[i * 4 + k] * 3; GFX_VERTEX16 = (uint32_t)p[1] << 16 | (p[0] & 0xFFFF); GFX_VERTEX16 = p[2] & 0xFFFF; } COUNT(1); }
+    if (g.craft) { const Mesh *M = mesh_craft(g.craft); int id = -1; for (int i = 0; i < M->nf; i++) { if (M->id[i] != id) { id = M->id[i]; poly_id(id, 31); GFX_TEX_FORMAT = 0; } GFX_COLOR = ((M->t[i] & 31) * 0x421) ^ tag_; for (int k = 0; k < 4; k++) { const int16_t *p = M->v + M->f[i * 4 + k] * 3; GFX_VERTEX16 = (uint32_t)p[1] << 16 | (p[0] & 0xFFFF); GFX_VERTEX16 = p[2] & 0xFFFF; } COUNT(1); }
         if (!off && !g.glide) { int len = 700 + (int)(boost * 5200), n = g.craft == V_PENNANT ? 1 : 2; poly_id(58, 31); notex(255); for (int e = 0; e < n; e++) { int X = n == 1 ? 0 : e ? 330 : -330, Y = n == 1 ? 120 : 60, Z = n == 1 ? -1500 : -1300; const int16_t q[4][3] = {{X - 70, Y, Z}, {X + 70, Y, Z}, {X + 10, Y, Z - len}, {X - 10, Y, Z - len}}; for (int k = 0; k < 4; k++) { GFX_VERTEX16 = (uint32_t)q[k][1] << 16 | (q[k][0] & 0xFFFF); GFX_VERTEX16 = q[k][2] & 0xFFFF; } COUNT(1); } } MATRIX_POP = 1; return; }
     poly_id(56, 31); GFX_TEX_FORMAT = 0;
-    for (int i = 0; i < JET_FACES; i++) { const JetFace *f = &jet_mesh[i]; GFX_COLOR = f->lit ? 0x7FFF : 0; for (int k = 0; k < 4; k++) { const int16_t *p = &f->p[(k < f->n ? k : f->n - 1) * 3]; GFX_VERTEX16 = (uint32_t)p[1] << 16 | (p[0] & 0xFFFF); GFX_VERTEX16 = p[2] & 0xFFFF; } COUNT(1); }
+    for (int i = 0; i < JET_FACES; i++) { const JetFace *f = &jet_mesh[i]; GFX_COLOR = (f->lit ? 0x7FFF : 0) ^ tag_; for (int k = 0; k < 4; k++) { const int16_t *p = &f->p[(k < f->n ? k : f->n - 1) * 3]; GFX_VERTEX16 = (uint32_t)p[1] << 16 | (p[0] & 0xFFFF); GFX_VERTEX16 = p[2] & 0xFFFF; } COUNT(1); }
     if (!off) { int len = 1280 + (int)(boost * 6600); GFX_COLOR = 0x7FFF; for (int e = -589; e <= 589; e += 1178) { const int16_t q[4][3] = {{e - 60, 205, -1229}, {e + 60, 205, -1229}, {e + 12, 205, -1229 - len}, {e - 12, 205, -1229 - len}}; for (int k = 0; k < 4; k++) { GFX_VERTEX16 = (uint32_t)q[k][1] << 16 | (q[k][0] & 0xFFFF); GFX_VERTEX16 = q[k][2] & 0xFFFF; } COUNT(1); } }
     MATRIX_POP = 1;
 }
@@ -187,7 +211,7 @@ static bool dark_;                                                  // a shape h
 __attribute__((section(".itcm"), noinline)) static void hero(int f) {
     const Ride *r = &g.ride; float cy = cosf(r->yaw), sy = sinf(r->yaw), cp = cosf(r->pitch), sp = sinf(r->pitch), cr = cosf(r->roll), sr = sinf(r->roll), s = .84f / 256 * 32 * 4096; const Kind *K = &kinds[r->kind]; const Mesh *M = mesh_vehicle(r->kind); int to = M->nf; bool spin = K->f & K_AIR; int bs = (int)(sinf(r->wheel) * 4096), bc = (int)(cosf(r->wheel) * 4096); int X = U(r->x), Z = U(r->z), sn = (int)(sy * 4096), cs = (int)(cy * 4096);
     MATRIX_PUSH = 0; ROW(1.0f, 0.0f, 0.0f) ROW(0.0f, 1.0f, 0.0f) ROW(0.0f, 0.0f, 1.0f) MATRIX_MULT4x3 = X - ox; MATRIX_MULT4x3 = U(r->y + K->lift); MATRIX_MULT4x3 = Z - oz;
-    int id = -1; bool trim = f < U(75); for (int i = 0; i < to; i++) { if (!trim && M->t[i] & 64) continue; if (M->id[i] != id) { id = M->id[i]; poly_id(id, 31); GFX_TEX_FORMAT = 0; } GFX_COLOR = dark_ ? 0 : (M->t[i] & 31) * 0x421; for (int k = 0; k < 4; k++) { const int16_t *p = M->v + M->f[i * 4 + k] * 3; int x = p[0], z = p[2]; if (spin && i >= to - 4) { x = (p[0] * bc - p[2] * bs) >> 12; z = (p[0] * bs + p[2] * bc) >> 12; } GFX_VERTEX16 = (uint32_t)p[1] << 16 | (x & 0xFFFF); GFX_VERTEX16 = z & 0xFFFF; } COUNT(1); }
+    int id = -1; bool trim = f < U(75); for (int i = 0; i < to; i++) { if (!trim && M->t[i] & 64) continue; if (M->id[i] != id) { id = M->id[i]; poly_id(id, 31); GFX_TEX_FORMAT = 0; } GFX_COLOR = (dark_ ? 0 : (M->t[i] & 31) * 0x421) ^ tag_; for (int k = 0; k < 4; k++) { const int16_t *p = M->v + M->f[i * 4 + k] * 3; int x = p[0], z = p[2]; if (spin && i >= to - 4) { x = (p[0] * bc - p[2] * bs) >> 12; z = (p[0] * bs + p[2] * bc) >> 12; } GFX_VERTEX16 = (uint32_t)p[1] << 16 | (x & 0xFFFF); GFX_VERTEX16 = z & 0xFFFF; } COUNT(1); }
     MATRIX_POP = 1; if (r->chute > 0) { float o = r->chute, sw = sinf(g.t * 1.7f) * .8f; static const float P[7][2] = {{-9, 7.2f}, {-6.4f, 10.4f}, {-2.6f, 12}, {0, 11.2f}, {2.6f, 12}, {6.4f, 10.4f}, {9, 7.2f}}; int q[7][4]; for (int i = 0; i < 7; i++) { float a = P[i][0] * o + sw, y = r->y + P[i][1] * (.6f + .4f * o); q[i][0] = U(r->x + a * cy); q[i][1] = U(y); q[i][2] = U(r->z - a * sy); q[i][3] = U(i & 1 ? 3.4f : 1.2f); }
         for (int i = 0; i < 6; i++) { poly_id(50 + (i & 1), 31); notex(i & 1 ? 70 : 20); int *a = q[i], *b = q[i + 1]; V(a[0] + (sn * U(3) >> 12), a[1] - 20, a[2] + (cs * U(3) >> 12)); V(b[0] + (sn * U(3) >> 12), b[1] - 20, b[2] + (cs * U(3) >> 12)); V(b[0] - (sn * b[3] >> 12), b[1], b[2] - (cs * b[3] >> 12)); V(a[0] - (sn * a[3] >> 12), a[1], a[2] - (cs * a[3] >> 12)); COUNT(1); }
         poly_id(52, 31); notex(255); for (int i = 0; i < 7; i += 2) { int hx = X + (cs * (i < 3 ? -40 : 40) >> 12), hz = Z - (sn * (i < 3 ? -40 : 40) >> 12), hy = U(r->y + 1.8f); V(hx - 2, hy, hz); V(q[i][0] - 2, q[i][1], q[i][2]); V(q[i][0] + 2, q[i][1], q[i][2]); V(hx + 2, hy, hz); COUNT(1); } }      // his canopy: ribs of a wing, and four lines
@@ -224,12 +248,12 @@ static void pilot(const Cam *c) {
 static void strand(const int *a, const int *b, int thick) { int v[4][3]; for (int e = 0; e < 2; e++) { const int *q = e ? b : a; int f = (int)(((int64_t)(q[0] - camx) * fx + (int64_t)(q[2] - camz) * fz) >> 12), w = f < 64 ? 1 : 1 + f / thick, dx = b[0] - a[0], dz = b[2] - a[2]; bool flat = abs((int)(((int64_t)dx * rx + (int64_t)dz * rz) >> 12)) > abs(b[1] - a[1]); int ex = flat ? 0 : rx * w >> 12, ez = flat ? 0 : rz * w >> 12, ey = flat ? w : w / 2; for (int k = 0; k < 2; k++) { int n = k ? 1 : -1, *o = v[e * 2 + (k ^ e)]; o[0] = q[0] + ex * n; o[1] = q[1] - ey * n; o[2] = q[2] + ez * n; } } for (int k = 0; k < 4; k++) V(v[k][0], v[k][1], v[k][2]); COUNT(1); }
 static void cord(const Pilot *p) {
     int n[ROPE][3]; for (int i = 0; i < ROPE; i++) for (int k = 0; k < 3; k++) n[i][k] = rope.n[i][k] >> 3; if (rope.state == 1) { float h[3], m[3]; pilot_hand(h, m); for (int k = 0; k < 3; k++) n[0][k] = U(h[k]); }
-    poly_id(48, 31); notex(255); int thick = rope.state == 2 ? 150 : 118; for (int i = 0; i < ROPE - 1; i++) strand(n[i], n[i + 1], thick);
+    poly_id(48, 31); notex(255); int thick = rope.state == 2 ? 135 : 100; for (int i = 0; i < ROPE - 1; i++) strand(n[i], n[i + 1], thick);
     if (rope.state == 2 || p->line >= 1) { const int *e = n[ROPE - 1], *q = n[ROPE - 2]; int m[3]; for (int k = 0; k < 3; k++) m[k] = e[k] + (q[k] - e[k]) / 3; static const int8_t fan[4][2] = {{26, 20}, {-24, 26}, {30, -16}, {-28, -20}}; for (int i = 0; i < 4; i++) { int t[3] = {e[0] + (p->xwall ? 0 : fan[i][0]), e[1] + fan[i][1], e[2] + (p->xwall ? fan[i][0] : 0)}; strand(m, t, 190); } }       // it splits into strands where it grips the wall
 }
 static void folk_quad(int x, int y, int z, int w, int h, int tu, int tv, bool flip) { int dx = rx * w >> 13, dz = rz * w >> 13, a = flip ? tu * 16 : 0, b = tu * 16 - a; T(a, tv * 16); V(x - dx, y, z - dz); T(a, 0); V(x - dx, y + h, z - dz); T(b, 0); V(x + dx, y + h, z + dz); T(b, tv * 16); V(x + dx, y, z + dz); COUNT(1); }
 static void person(const Person *p, const Cam *c) {
-    int x = U(p->x), z = U(p->z), f = see(x, z, 48); if (f < U(5) || f > U(90)) return; int q = ((int)((p->yaw - c->yaw) * (2 / PI_F) + 100.5f)) & 3, d = q == 3 ? 1 : q; poly_id(60 + (p->id & 1), 31);
+    int x = U(p->x), z = U(p->z), f = see(x, z, 48); if (f < U(5) || f > U(74)) return; int q = ((int)((p->yaw - c->yaw) * (2 / PI_F) + 100.5f)) & 3, d = q == 3 ? 1 : q; poly_id(60 + (p->id & 1), 31);
     if (p->fall > 0) {                                              // down he goes, about his feet
         tex2(S_FOLK + (p->type * 15 + d * 5 + p->frame) * 512, 2, 3); int sn_ = (int)(sinf(p->fall * p->fall * 1.5f) * 4096), cn = (int)(cosf(p->fall * p->fall * 1.5f) * 4096), y = U(p->y) + 14; static const int8_t q_[4][2] = {{-30, 0}, {-30, 119}, {30, 119}, {30, 0}}; for (int i = 0; i < 4; i++) { int a = q_[i][0], b = q_[i][1], X = (a * cn + b * sn_) >> 12, Y = (b * cn - a * sn_) >> 12; T(a > 0 ? 512 : 0, b ? 0 : 1024); V(x + (rx * X >> 12), y + (Y < 0 ? 0 : Y), z + (rz * X >> 12)); } COUNT(1); return; }
     tex2(S_FOLK + (p->type * 15 + d * 5 + p->frame) * 512, 2, 3); folk_quad(x, 10 + U(p->y), z, 60, 119, 32, 64, q == 3); if (g.o.rain > .05f && p->type != 4 && p->frame != 4 && (p->id & 12)) { tex2(S_BROLLY, 2, 1); folk_quad(x - (fx >> 10), 92, z - (fz >> 10), 74, 34, 32, 16, false); }
@@ -256,7 +280,7 @@ static void rig(void) {
     { int h = U(place_h(r->x, r->z)) + 5, x = U(r->x + pk.ox), z = U(r->z + pk.oz), w = 30, l = 46; if (U(r->y) > h + 20) { poly_id(3, 12); notex(0); V(x - w, h, z - l); V(x - w, h, z + l); V(x + w, h, z + l); V(x + w, h, z - l); COUNT(1); } }        // his shadow, to judge a landing by
     MATRIX_PUSH = 0; ROW(1.0f, 0.0f, 0.0f) ROW(0.0f, 1.0f, 0.0f) ROW(0.0f, 0.0f, 1.0f) MATRIX_MULT4x3 = U(X) - ox; MATRIX_MULT4x3 = U(Y); MATRIX_MULT4x3 = U(uz) - oz; const int16_t *vs = r->on ? pk.now : M->v; int to = r->on && r->state != R_CRASH ? M->nf : pk.own; bool turn = r->kind != 1 && (r->flipa != 0 || r->shove != 0);
     if (turn) { float a = r->flipa, b = r->shove, ca = cosf(a) * 4096, sa = sinf(a) * 4096, cb = cosf(b), sb = sinf(b); MATRIX_PUSH = 0; int m[12] = {(int)(ca * cb), (int)sa, (int)(-ca * sb), (int)(-sa * cb), (int)ca, (int)(sa * sb), (int)(4096 * sb), 0, (int)(4096 * cb), 0, 77, 0}; for (int i = 0; i < 12; i++) MATRIX_MULT4x3 = m[i]; }
-    int id = -1; for (int i = 0; i < to; i++) { if (i == pk.own && turn) { MATRIX_POP = 1; turn = false; } if (M->id[i] != id) { id = M->id[i]; poly_id(id, 31); GFX_TEX_FORMAT = 0; } GFX_COLOR = (M->t[i] & 31) * 0x421; for (int k = 0; k < 4; k++) { const int16_t *p = vs + M->f[i * 4 + k] * 3; GFX_VERTEX16 = (uint32_t)p[1] << 16 | (p[0] & 0xFFFF); GFX_VERTEX16 = p[2] & 0xFFFF; } COUNT(1); } if (turn) MATRIX_POP = 1; MATRIX_POP = 1;
+    int id = -1; for (int i = 0; i < to; i++) { if (i == pk.own && turn) { MATRIX_POP = 1; turn = false; } if (M->id[i] != id) { id = M->id[i]; poly_id(id, 31); GFX_TEX_FORMAT = 0; } GFX_COLOR = ((M->t[i] & 31) * 0x421) ^ tag_; for (int k = 0; k < 4; k++) { const int16_t *p = vs + M->f[i * 4 + k] * 3; GFX_VERTEX16 = (uint32_t)p[1] << 16 | (p[0] & 0xFFFF); GFX_VERTEX16 = p[2] & 0xFFFF; } COUNT(1); } if (turn) MATRIX_POP = 1; MATRIX_POP = 1;
 }
 // the mountain: patches of 4 x 4 cells in joined strips, coarser with distance. A patch beside a coarser row bends its edge to meet it
 static ITCM_CODE void snow_patch(int bi, int bj, int st, bool co_a, bool co_b, int OX, int OZ) {
@@ -329,7 +353,7 @@ static void place_scene(const Cam *c) {
     if (M->v) { for (int i = 0; i < M->nc && i < 160; i++) { const int16_t *q = M->ch + i * 4; int f = see(q[0] + OX, q[1] + OZ, q[2]); if (f < 0) continue; f = (f - q[2]) >> 8; if (f < 0) f = 0; if (f > 51) f = 51; next[i] = heads[f]; heads[f] = i; }
         for (int h = 0; h < 52; h++) for (int i = heads[h]; i >= 0; i = next[i]) { int a = M->ch[i * 4 + 3], b = i + 1 < M->nc ? M->ch[i * 4 + 7] : M->nf; if (st_verts + (b - a) * 4 > room) goto out; patch(M, a, b, OX, OZ); } out:; }
     { int z = U(gate_z(g.place)), y = U(place_h(0, gate_z(g.place) + 1)), w = g.place == 1 ? U(5) : U(4); if (g.place != 2) { poly_id(48, 31); box(OX, OZ + z - U(5), U(7), U(4.6f), y - 60, y + U(9), M_TRIM, 0, 0, 40); } gate(OX, OZ + z, 0, 1, w, U(6.5f), y, shut.k == g.place ? shut.open : 0, 0); }
-    if (g.place == 3) mountain(c); if (g.place == 1) course(c); rig(); if (!rd.on || rd.state == R_CRASH) pilot(c);
+    if (g.place == 3) mountain(c); if (g.place == 1) course(c); tag_ = TAG; rig(); if (!rd.on || rd.state == R_CRASH) pilot(c); tag_ = 0;
 }
 void shut_draw(void) {                                              // the great doors, closing over the picture. The next place is made ready behind them
     float q = shut.s; q = q * q * (3 - 2 * q); int w = (int)(64 * q + .5f); static uint16_t col[2][64]; if (!col[0][2]) for (int e = 0; e < 64; e++) for (int o = 0; o < 2; o++) col[o][e] = e == 0 ? 0x0202 : e == 2 ? 0x0201 : e > 5 && e % 7 == 0 && o ? 0x0102 : 0x0101;      // counted from the edge that meets
@@ -415,7 +439,7 @@ static void hangar(const Cam *c) {
     decor(); poly_id(3, 31); notex(230); for (int e = -1; e < 2; e += 2) for (int k = 0; k < 3; k++) flatq(U(e * 6) - 12, U(e * 6) + 12, U(34 + k * 3), U(35.6f + k * 3), 5);        // the way out
     { static const int8_t C[17] = {0, 24, 45, 59, 64, 59, 45, 24, 0, -24, -45, -59, -64, -59, -45, -24, 0}; int r = U(10), y = 16, zc = U(22); poly_id(4, 31); notex(20); for (int i = 0; i < 16; i++) { int xa = C[i] * r / 64, za = zc + C[(i + 4) & 15] * r / 64, xb = C[i + 1] * r / 64, zb = zc + C[(i + 5) & 15] * r / 64; V(xa, 0, za); V(xa, y, za); V(xb, y, zb); V(xb, 0, zb); COUNT(1); } poly_id(5, 31); notex(215); for (int i = 0; i < 16; i += 2) { V(0, y, zc); V(C[i] * r / 64, y, zc + C[(i + 4) & 15] * r / 64); V(C[i + 1] * r / 64, y, zc + C[(i + 5) & 15] * r / 64); V(C[(i + 2)] * r / 64, y, zc + C[(i + 6) & 15] * r / 64); COUNT(1); } }
     for (int i = 0; i <= N_VEH; i++) { const float *q = hang_at[i]; int f = see(U(q[0]), U(q[2]), U(i == 1 + V_PENNANT || !i ? 13 : 9)); if (f >= 0) on_show(i, f); }
-    { static Pilot keep; keep = g.p; g.p.x = hang.x; g.p.y = hang.y; g.p.z = hang.z; pilot(c); g.p = keep; }
+    { static Pilot keep; keep = g.p; g.p.x = hang.x; g.p.y = hang.y; g.p.z = hang.z; tag_ = TAG; pilot(c); tag_ = 0; g.p = keep; }
 }
 #pragma GCC pop_options
 __attribute__((section(".itcm"), noinline)) void scene(const Cam *c, float t) {
@@ -454,7 +478,7 @@ __attribute__((section(".itcm"), noinline)) void scene(const Cam *c, float t) {
     if (low) {
         for (int i = 0; i < n_folk; i++) person(&folk[i], c);
         for (int i = cx - 1; i <= cx + 2; i++) if (i > -7 && i < 7) { float X = i * AVE;
-            for (int j = cz - 3; j <= cz + 4; j++) for (int d = -1; d < 2; d += 2) { if (zone(d < 0 ? i - 1 : i, j) == Z_RIVER) continue; int x = U(X) + d * U(13.5f), z = j * S + U(13), f = see(x, z, U(6)); if (f < 0 || f > U(190)) continue; { const Wreck *w = wrecked(0, i, j, d); if (w) { fallen(w); continue; } } int s = step_of(f); poly_id(60, 31); block(x, 13, z, 10, U(9), fl8(110, s)); notex(fl8(110, s)); V(x, U(9), z); V(x - d * U(2.5f), U(9.6f), z); V(x - d * U(2.5f), U(9.9f), z); V(x, U(9.4f), z); COUNT(1); block(x - d * U(2.5f), U(9), z, 42, 23, 255);
+            for (int j = cz - 3; j <= cz + 4; j++) for (int d = -1; d < 2; d += 2) { if (zone(d < 0 ? i - 1 : i, j) == Z_RIVER) continue; int x = U(X) + d * U(13.5f), z = j * S + U(13), f = see(x, z, U(6)); if (f < 0 || f > U(120)) continue; { const Wreck *w = wrecked(0, i, j, d); if (w) { fallen(w); continue; } } int s = step_of(f); poly_id(60, 31); block(x, 13, z, 10, U(9), fl8(110, s)); notex(fl8(110, s)); V(x, U(9), z); V(x - d * U(2.5f), U(9.6f), z); V(x - d * U(2.5f), U(9.9f), z); V(x, U(9.4f), z); COUNT(1); block(x - d * U(2.5f), U(9), z, 42, 23, 255);
                 if (f < U(130)) { bool red = light_red(i, j); int sx = X * 32 + d * U(12), sz = z; block(sx, U(5.6f), sz, 34, 76, 24); poly_id(next_id(0), 31); block(sx, red ? U(7) : U(5.8f), sz - 3, 18, 18, 255); } }
         }
     }
@@ -498,7 +522,7 @@ full:
         for (int i = cx; i <= cx + 1; i++) for (int j = cz - 1; j <= cz + 3; j++) if (i > -7 && i < 7 && H16(i, j, 41) < FR(.45) && see(i * A + U(9), j * S + 128, 64) >= 0) for (int k = 0; k < 4; k++) { float a = t * .35f + k * .25f; a -= fl(a); int X = i * A + U(9 + sinf(k * 2.4f + t) * a * 2.5f), Y = U(2 + a * 13), Z = j * S + 128, R = U(1.2f + a * 2.6f), al = (int)(40 * a * (1 - a)); if (al < 1 || see(X, Z, 0) < U(9)) continue; poly_id(40 + k, al); notex(255);
             for (int q = 0; q < 6; q += 2) { int e[4] = {0, q + 1, q + 2, (q + 3) & 7}; for (int m = 0; m < 4; m++) { int u = oct[e[m]][0] * R >> 6; V(X + (rx * u >> 12), Y + (oct[e[m]][1] * R >> 6), Z + (rz * u >> 12)); } COUNT(1); } }        // round puffs that swell and thin out
     }
-    if (luna_f >= 0) luna(luna_f); if (hero_f >= 0) hero(hero_f); if (two_f >= 0) { static Ride keep; keep = g.ride; g.ride = other; hero(two_f); g.ride = keep; }
-    if (g.live) { const Jet *j = &g.jet; bool out = j->state != J_FLY; jet(out ? j->x : g.x, out ? j->y : g.y, out ? j->z : g.z, out ? j->yaw : g.yaw, out ? j->pitch : g.pitch, out ? j->roll : g.roll, out ? j->boost : g.boost, j->state == J_PARKED, out && j->gear); if (g.p.on) { if (rope.state) cord(&g.p); if (g.p.state != P_DRIVE) pilot(c); } }
+    if (luna_f >= 0) luna(luna_f); if (hero_f >= 0) { tag_ = g.ride.in ? TAG : 0; hero(hero_f); tag_ = 0; } if (two_f >= 0) { static Ride keep; keep = g.ride; g.ride = other; hero(two_f); g.ride = keep; }
+    if (g.live) { const Jet *j = &g.jet; bool out = j->state != J_FLY; tag_ = out ? 0 : TAG; jet(out ? j->x : g.x, out ? j->y : g.y, out ? j->z : g.z, out ? j->yaw : g.yaw, out ? j->pitch : g.pitch, out ? j->roll : g.roll, out ? j->boost : g.boost, j->state == J_PARKED, out && j->gear); if (g.p.on) { if (rope.state) cord(&g.p); if (g.p.state != P_DRIVE) { tag_ = TAG; pilot(c); } } tag_ = 0; }
     GFX_FLUSH = GL_WBUFFERING;
 }
