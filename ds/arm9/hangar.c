@@ -39,13 +39,14 @@ static void leave_(int i) {                                         // astern of
     fleet_use(k); g.fleet[k].away = true; g.last = k; g.ride = (Ride){.kind = k, .x = x, .y = y, .z = z, .yaw = yaw}; park_jet();       // the jet waits on her back
     g.p = (Pilot){.on = true, .x = x, .y = y, .z = z, .yaw = yaw, .cam = yaw, .cd = 15, .up = 6, .tl = -.2f}; g.p.by = 1; g.mix = 1; car_in(); g.ride.vy = -12;
     if (!(kinds[k].f & K_AIR)) { g.ride.drop = true; g.ride.ave = (int)floorf(x / AVE + .5f); if (g.ride.ave > 6) g.ride.ave = 6; if (g.ride.ave < -6) g.ride.ave = -6; g.p.say = "Left and right: pick an avenue"; g.p.sayt = 4; } }
+bool hang_juke(void) { return hang.on == 2 && hang.sel < 0 && hang.z > 38.5f && fabsf(hang.x - JUKE_X) < 3.5f; }        // beside the jukebox
 bool hang_door(void) { return hang.on == 2 && hang.z < -62.5f && fabsf(hang.x) < 6; }
-void hang_button(void) { if (hang.on != 2 || hang.t < .3f || shut.on) return; if (hang.sel >= 0 && hang_has(hang.sel)) leave(hang.sel); else if (hang_door()) hang_up(); else { g.swell = 0; sfx(SFX_LINE); } }
+void hang_button(void) { if (hang.on != 2 || hang.t < .3f || shut.on) return; if (hang.sel >= 0 && hang_has(hang.sel)) leave(hang.sel); else if (hang_door()) hang_up(); else if (hang_juke()) { song_play((g.song + 1) % N_SONG); sfx(SFX_DOOR); } else { g.swell = 0; sfx(SFX_LINE); } }
 void hang_walk(int i) { if (hang.on != 2 || i < 0 || i > N_VEH) return; hang.goal = i; hang.gt = 9; sfx(SFX_LINE); }
 static void keep_off(float *x, float *z, float X, float Z, float w, float d) { float dx = *x - X, dz = *z - Z, px = w - fabsf(dx), pz = d - fabsf(dz); if (px <= 0 || pz <= 0) return; if (px < pz) *x += dx < 0 ? -px : px; else *z += dz < 0 ? -pz : pz; }
 void hang_walls(float *x, float *z) {
     for (int i = 0; i <= N_VEH; i++) { if (i == 1 + V_PENNANT) continue; const float *q = hang_at[i]; float w, n, t, s = sinf(q[3]), c = cosf(q[3]), dx = *x - q[0], dz = *z - q[2]; if (fabsf(dx) > 13 || fabsf(dz) > 13) continue; hang_box(i, &w, &n, &t); w += .5f; n += .5f; t += .5f; float a = dx * c - dz * s, b = dx * s + dz * c, side = w - fabsf(a), nose = n - b, tail = b + t; if (side <= 0 || nose <= 0 || tail <= 0) continue; if (side < nose && side < tail) a += a < 0 ? -side : side; else if (nose < tail) b += nose; else b -= tail; *x = q[0] + a * c + b * s; *z = q[2] - a * s + b * c; }
-    keep_off(x, z, -16.9f, -60, 2.8f, 6); keep_off(x, z, -13, -60, 1.6f, 3.6f); keep_off(x, z, 14.6f, -60.5f, 3.4f, 5.4f); keep_off(x, z, -16.2f, 41.8f, 2.6f, 1.8f); *x = clampf(*x, -18.8f, 18.8f); *z = clampf(*z, -68, 42); }
+    keep_off(x, z, -17.4f, -61, 2.9f, 5.7f); keep_off(x, z, -13.9f, -61, .75f, 4.3f); keep_off(x, z, 16.4f, -61, 1.4f, 3.4f); keep_off(x, z, 10.6f, -61, 1.2f, 3.1f); keep_off(x, z, 13.4f, -61, 1.1f, 1.6f); keep_off(x, z, 16.8f, -65.2f, .6f, .6f); keep_off(x, z, 16.8f, -57, .9f, .9f); keep_off(x, z, JUKE_X, JUKE_Z, 1.4f, 1); *x = clampf(*x, -18.8f, 18.8f); *z = clampf(*z, -68.8f, 42.6f); }
 void hang_step(float dt, uint32_t held, uint32_t dn) {
     if (hang.on == 1) { fly_in(dt); return; } Pilot *p = &g.p; hang.t += dt; p->x = hang.x; p->y = hang.y; p->z = hang.z;
     if (held & (KEY_LEFT | KEY_RIGHT | KEY_UP | KEY_DOWN) || (hang.gt -= dt) < 0) hang.goal = -1;
@@ -58,7 +59,7 @@ void hang_step(float dt, uint32_t held, uint32_t dn) {
     if (dn & KEY_SELECT) hang_up(); out_there(); }
 void hang_tick(float dt) { if (!hang.on && hang.open > 0) { if ((hang.hold -= dt) < 0) hang.open = mx(0, hang.open - dt * .6f); } }
 Cam hang_cam(void) { return hang.cam; }
-const char *hang_hint(void) { static char t[40]; int i = hang.sel; if (hang.on == 1) return "Flying in"; if (shut.on) return "One moment"; if (i < 0) return hang_door() ? "Y: Up on deck" : "Walk up to one"; if (!hang_has(i)) return "Not found yet"; snprintf(t, sizeof t, i && !(kinds[i - 1].f & (K_PLANE | K_AIR)) ? "Y: Drive the %s" : "Y: Fly the %s", i ? kinds[i - 1].name : "Nightjar"); return t; }
+const char *hang_hint(void) { static char t[40]; int i = hang.sel; if (hang.on == 1) return "Flying in"; if (shut.on) return "One moment"; if (i < 0) return hang_door() ? "Y: Up on deck" : hang_juke() ? "Y: Next song" : "Walk up to one"; if (!hang_has(i)) return "Not found yet"; snprintf(t, sizeof t, i && !(kinds[i - 1].f & (K_PLANE | K_AIR)) ? "Y: Drive the %s" : "Y: Fly the %s", i ? kinds[i - 1].name : "Nightjar"); return t; }
 
 // ---------------------------------------------------------------- a car on its way down: a canopy like his own wings, and an avenue to land on
 void drop_step(float dt, int ix, bool gas, bool brake) {

@@ -11,7 +11,9 @@
 enum { Z_RIVER, Z_BOROUGH, Z_PARK, Z_DOWNTOWN, Z_VILLAGE, Z_MIDTOWN, Z_UPTOWN };
 enum { M_WALL, M_TRIM, M_LANTERN, M_GLASS = 7 };
 typedef struct { int32_t x, z; int16_t a, b, c, d, y0, y1; uint8_t n, m; } Part;       // frustum, 1/32 units
-typedef struct { int32_t x, z; int16_t w, d, h; uint8_t type, np; Part p[8]; } Bld;
+typedef struct { int16_t x, z, a, b, c, d, y0, y1; uint8_t n, m; } Small;                                      // the same, as it is kept: x and z counted from the middle of its building
+typedef struct { int32_t x, z; int16_t w, d, h; uint8_t type, np; Small p[8]; } Bld;
+static inline Part part_of(const Bld *b, int k) { const Small *s = &b->p[k]; return (Part){b->x + s->x, b->z + s->z, s->a, s->b, s->c, s->d, s->y0, s->y1, s->n, s->m}; }
 typedef struct { int cx, cz; uint32_t stamp; uint8_t n; Bld b[2]; } Cell;
 typedef struct { float height, density, fog, rain; } Opts;
 typedef struct { float x, y, z, yaw, pitch, roll; } Cam;
@@ -35,7 +37,7 @@ extern Rope rope;      // a: where the line holds. v_: the pivot he turns about
 typedef struct { float x, z, s, c; bool on; } Mark;
 typedef struct { bool in, stop, rub; int kind, come; bool drop; int ave; float chute; float ct, lost, spin, wind, wing, hy, boost, heat, ping, vy, x, y, z, yaw, vx, vz, f, slip, steer, roll, rv, pitch, wheel, shake, ding, honk, squeal, mt; int mi; Mark mark[N_MARK]; } Ride;       // the vehicle nearest to him
 typedef struct { bool on; int8_t ave, dir; uint8_t type, lane; float z, v, wait, off, shove, hop; } Car;
-typedef struct { float x, z, yaw, near; int type, id, frame; } Person;
+typedef struct { float x, z, yaw, near; int type, id, frame; float y, fall; } Person;
 #define N_CAR 26
 #define N_FOLK 48
 enum { SFX_HORN, SFX_COO = 8, SFX_STEAM, SFX_LINE, SFX_LAUNCH, SFX_DOOR, SFX_CRASH, SFX_SKID };
@@ -50,13 +52,13 @@ typedef struct { uint8_t on, sound, slow, bars, cur, oct, solo, n[4][16]; } Seq;
 typedef struct { uint32_t used, seed; Synth syn; Seq seq; } Slot;
 typedef struct { const char *name; uint32_t seed; uint8_t sound[5]; int8_t key, mode; uint8_t style, drone, v[N_TAB][4], theme[16], sound_theme, slow, has_theme; } Song;
 typedef struct {
-    int screen, sel, tint, tab, song; Synth syn; Seq seq; float songt; bool live, roll_on, arm; Spot aim; Opts o; float x, y, z, yaw, pitch, roll, speed, throttle, t, cam, bend, swell, altT, idle, cd, M, mix;
+    int mode, screen, sel, tint, tab, song; Synth syn; Seq seq; float songt; bool live, roll_on, arm, picked; Spot aim; Opts o; float x, y, z, yaw, pitch, roll, speed, throttle, t, cam, bend, swell, altT, idle, cd, M, mix;
     bool has_way, autop, touch, street, boost, has_alt; float wx, wz; Cam eye; Jet jet; Pilot p; Ride ride; Berth fleet[N_VEH]; Luna luna; int mine, last, place, craft; float roll_, loop, boom, dive; bool glide; bool order; bool mute[6];
 } Game;
 typedef struct { int nf, nv, np, nc; int16_t *v, *ch; uint16_t *f; uint8_t *t, *id; } Mesh;           // a packed model: np poses of nv corners, nf faces, nc patches
 // ---- the places to play
 enum { R_GROUND, R_AIR, R_GRIND, R_CRASH };
-typedef struct { bool on, wheel, fakie, side, clock, seen, started; int kind, state, trick, combo, mult, last, rail; float x, y, z, vx, vy, vz, yaw, pitch, roll, f, steer, spin, turned, flipped, flipa, shove, crouch, sq, bal, wt, rt, spun, air, tt, link, again, t, jx, jz, jump, lap, lastlap, round, early, a, a0, q0, sayt; const char *say; } Rider;
+typedef struct { float drift, push, pre, boost, pows, hot; int gk; bool vert, nollie, twice, sturdy; bool on, wheel, fakie, side, clock, seen, started; int kind, state, trick, combo, mult, last, rail; float x, y, z, vx, vy, vz, yaw, pitch, roll, f, steer, spin, turned, flipped, flipa, shove, crouch, sq, bal, wt, rt, spun, air, tt, link, again, t, jx, jz, jump, lap, lastlap, round, early, a, a0, q0, sayt; const char *say; } Rider;
 typedef struct { bool ready, roof, notes; int next, shut, own; float wait, ox, oz, lx, ly, lz, cx, cy, cz; uint32_t held, down; Mesh scene, rider; int16_t *now; Cam cam; } Place;
 typedef struct { int32_t combo; float lap, jump, spare; } PlaceBest;
 typedef struct { const char *name; float x, z, dx, dz, w, d; } Door;
@@ -113,6 +115,9 @@ const char *place_hint(void);
 const char *place_tip(void);
 // inside Luna
 typedef struct { int on, sel, from, goal; float t, len, a, b, h, open, hold, x, y, z, cx, cy, cz, gt; Cam cam; } Hang;          // on: 1 flying in, 2 inside. sel: what he stands beside, 0 the jet, else kind + 1, -1 nothing. x, y, z: where he is, in the room. goal: a name he touched, and walks to
+#define JUKE_X -12.2f
+#define JUKE_Z 43.3f
+bool hang_juke(void);
 extern const float hang_at[N_VEH + 1][4]; void hang_walls(float *x, float *z); void hang_walk(int i); bool hang_door(void); void hang_up(void); void hang_box(int i, float *w, float *nose, float *tail); void walk_in(float dt, uint32_t held, uint32_t dn);
 extern Hang hang; void luna_at(float a, float b, float h, float *x, float *y, float *z); bool hatch_near(void); bool hatch_foot(void); bool hang_has(int i); void hang_enter(void); void hang_button(void); void hang_step(float dt, uint32_t held, uint32_t dn); void hang_tick(float dt); Cam hang_cam(void); const char *hang_hint(void); void drop_step(float dt, int ix, bool gas, bool brake);
 bool luna_north(void);                                        // over the mountain side of the city
@@ -122,17 +127,33 @@ typedef struct { bool on, done; int k, title, low; const char *note; float t, pr
 extern Shut shut; void shut_go(int k, int title, float pre, float hold, void (*mid)(void)); bool shut_step(float dt, uint32_t *held, uint32_t *dn); void shut_draw(void); float gate_z(int k); int door_here(void); void door_enter(int k); bool door_out(void);
 void door_at(int k, float z, float *X, float *Z);
 void rider_reset(void);
+// park.c
+#define PLACE_ROOM 108000             // of the lent room, the ground of a place
+#define TRK_W 8
+#define N_STN 960
+#define N_RIVAL 3
+#define RACE_LAPS 2
+typedef struct { int16_t x, z, y, el, er, sl, sr; int8_t nx, nz, k; uint8_t f; } Stn;            // a station on the course, 1/32 units: el, er how far each edge is banked up, sl, sr the foot of the bank. f: a lip
+typedef struct { float s, o, v, x, y, z, vy, yaw, pitch, roll, up, gy, lane; bool air; } Rival;
+typedef struct { Stn *s; int16_t *h; uint8_t *tone; int n, race, lap, done, place; bool run, clock, off; float at, go, rub, t, lost; Rival r[N_RIVAL]; } Track;
+extern Track trk; void moto_load(uint8_t *mem); float moto_h(float x, float z); float moto_at(float x, float z, float *off); bool moto_walls(float *x, float *z); void moto_spot(float i, float o, float *x, float *z, float *yaw); void moto_reset(void); void moto_step(float dt);
+void under_load(uint8_t *mem, Mesh *m); float under_h(float x, float z); bool under_walls(float *x, float *z); int under_rails(const float (**R)[6]); bool on_stairs(float x, float z); void under_map(void (*r)(float, float, float, float, int)); bool under_bowl(int k, float *x, float *z, float *r);
+// snipe.c: the contracts. on: 1 raising the rifle, 2 looking, 3 a round on its way, 4 done, 5 lost, 6 putting it away
+#define N_JOB 6
+typedef struct { int on, k, zoom, rounds, bus, dir, hit; bool hold, gasp, scared, begun; float t, t0, left, breath, nx, ny, nz, ax, az, D, mz, by, stop, pace, fall, hitf, alarm, kick, wx, wy, ix, iy, dx, dy, sayt; const char *say; Cam from, cam, shot; } Snipe;
+extern Snipe sn; bool snipe_nest(Spot *s); bool snipe_near(void); void snipe_open(void); bool snipe_button(void); bool snipe_mark(Person *p); void snipe_step(float dt, uint32_t held, uint32_t dn); Cam snipe_cam(void); const char *snipe_tip(void); const char *snipe_name(void); const char *snipe_clue(int i); void top_scope(void);
 // mtn.c
 #define COLD_S 6.0f
 #define COLD_X 49
-#define COLD_Z 233
-#define N_TREE 460
-#define N_LOG 4
-#define DROP_END (1300 * .34f)
+#define COLD_Z 337
+#define N_TREE 640
+#define N_LOG 8
+#define COLD_END 1920
+#define DROP_END (COLD_END * .34f)
 #define BELL_X -13.0f
 #define BELL_Z 1.0f
 typedef struct { int16_t x, z, y; uint8_t s, white; } Tree;         // x and y in 1/32, z in 1/16
-typedef struct { bool ready, rung, buried; int n, tricks, took, shoot, flash; int16_t *h; uint8_t *t, *card; Tree *tree; float front, speed, wait, low, owl[3][3], kick[5][2]; } Cold;
+typedef struct { bool ready, rung, buried; int n, tricks, took, shoot, flash; int16_t *h; uint8_t *t, *card; Tree *tree; float front, speed, wait, low, owl[3][3], kick[10][2]; } Cold;
 extern Cold mtn;
 const float *cold_log(int k);
 void rider_crash(const char *s);
@@ -223,7 +244,7 @@ bool song_theme_slow(void);
 void song_play(int i);
 void album_step(float dt);
 void save_init(void);
-void save_now(void);
+void save_now(void); void mode_swap(void); void mode_pick(void);
 bool slot_used(int i);
 void slot_save(int i);
 void slot_load(int i);

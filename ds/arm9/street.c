@@ -50,10 +50,11 @@ static void add(float x, float z, float vz, int type, int id, bool still) {
     if (g.p.on) { float dx = x - g.p.x, dz = z - g.p.z, d = sqrtf(dx * dx + dz * dz), sp = hypotf(g.p.vx, g.p.vz), h = g.p.y; if (d < 14 && h < 14) { bool wheels = g.p.state == P_DRIVE; float R = wheels ? 5.5f : sp > 20 || g.p.state == P_GLIDE ? 4.2f : 2.3f; if (d < R) { float q = (R - d) / (d > .1f ? d : .1f); if (fabsf(dx) > .05f || d > .1f) { x += dx * q; z += dz * q * .5f; } else x += R; }        // the crowd parts around him
             p->near = d; if (type != 4 && ((sp > 20 && d < 7) || (g.p.state != P_GROUND && d < (wheels && sp < 8 ? 0 : 9)))) { p->frame = 4; p->yaw = atan2f(-dx, -dz); } else if (d < 5.5f && sp < 6 && type != 4) { p->yaw = atan2f(-dx, -dz); p->frame = (id & 3) == 0 && ((int)(g.t * 1.4f) & 3) ? 4 : 1; } } }
     Jet *j = &g.jet; float jx = j->state == J_FLY ? g.x : j->x, jy = j->state == J_FLY ? g.y : j->y, jz = j->state == J_FLY ? g.z : j->z; if (type != 4 && j->state != J_PARKED && jy < 20) { float dx = x - jx, dz = z - jz; if (dx * dx + dz * dz < 900) { p->frame = 4; p->yaw = atan2f(-dx, -dz); x += dx > 0 ? .8f : -.8f; } }
+    if (sn.on) { if (sn.alarm > 0) p->frame = 4; if (sn.hitf > 0 && id == sn.hit) { p->fall = sn.hitf; p->frame = 1; } }
     if (!(g.p.on && g.p.state == P_DRIVE)) car_push(&x, &z); p->x = x; p->z = z; n_folk++;
 }
 void crowd(float px, float pz) {
-    n_folk = 0; int cx = fl(px / AVE + .5f); static const float sp[4] = {1.2f, -1.6f, 2.1f, -1}; int near = (int)(px - cx * AVE);
+    n_folk = 0; if (snipe_mark(&folk[0])) n_folk = 1; int cx = fl(px / AVE + .5f); static const float sp[4] = {1.2f, -1.6f, 2.1f, -1}; int near = (int)(px - cx * AVE);
     for (int a = 0; a < (g.p.on && g.p.state == P_DRIVE ? 1 : 2); a++) { int i = a ? cx + (near > 0 ? 1 : -1) : cx; if (i < -6 || i > 6) continue;
         for (int d = -1; d < 2; d += 2) { for (int L = 0; L < 4; L++) { int s0 = fl((pz - g.t * sp[L]) / 21); for (int k = -4; k <= 4; k++) { int s = s0 + k, h = H16(s, i * 8 + d * 3 + L, 34); if (h < FR(.42)) continue; float z = s * 21 + g.t * sp[L] + (h & 255) * .06f; if (fabsf(z - pz) > 88 || zone(d < 0 ? i - 1 : i, fl(z / ST)) == Z_RIVER) continue; int ty = (h >> 3) & 3; add(i * AVE + d * (14.3f + L * .95f), z, sp[L], ty, h, false); } }
             for (int j = fl(pz / ST) - 1; j <= fl(pz / ST) + 1; j++) if (H16(i * 2 + d, j, 61) < FR(.22) && zone(d < 0 ? i - 1 : i, j) != Z_RIVER) add(i * AVE + d * 17.6f, j * ST + 17, d, 4, 7000 + H16(i, j, 62), true); } }

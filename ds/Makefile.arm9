@@ -125,7 +125,8 @@ CXXFLAGS	:= $(WARNFLAGS) $(INCLUDEFLAGS) $(DEFINES) \
 		   -specs=$(SPECS) $(CXXFLAGS)
 
 # The music runs inside a timer interrupt and needs more stack there than the usual 2 KB
-LDFLAGS		:= -Wl,--defsym=__irq_user_stack_size=6144 $(ARCH) $(LIBDIRSFLAGS) -Wl,-Map,$(MAP) $(DEFINES) \
+# Whole numbers are all it ever prints, so the smaller printf will do
+LDFLAGS		:= -Wl,--defsym=__irq_user_stack_size=6144 -Wl,--defsym=vfprintf=__i_vfprintf -Wl,--defsym=vfscanf=__i_vfscanf $(ARCH) $(LIBDIRSFLAGS) -Wl,-Map,$(MAP) $(DEFINES) \
 		   -Wl,--start-group $(LIBS) -Wl,--end-group -specs=$(SPECS) \
 		   $(LDFLAGS)
 

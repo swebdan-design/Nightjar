@@ -4,6 +4,12 @@ By Synth Centric.
 
 A real `.nds` homebrew ROM, written in C with [BlocksDS](https://blocksds.skylyrac.net).
 
+## Play or Listen
+
+The game asks at the start. **Play** has the rifle contracts, the races and a lighter band. **Listen** has free roam and all of the music, with no contracts and no races. X in the menu changes it.
+
+The contracts begin at a rifle case on a roof, marked by a beam and a sight on the map: walk up and press Y. A fires, B zooms, R holds the breath, and the stylus aims. Three rounds, ninety seconds, six targets; hit a passer-by and the contract is void.
+
 ## Build
 
 You need Node and Docker, nothing else:
@@ -76,13 +82,16 @@ Three doors in the city, each with its own sign on the map: a wheel, a board, a 
 
 | | Where | To ride | The point |
 |---|---|---|---|
-| The Roost | An arena in Midtown, west side | Pauraque, a dirt bike | Best lap (the clock starts at the gate), longest jump, best run of tricks |
+| The Roost | An arena in Midtown, west side | Pauraque, a dirt bike | A motocross course of nearly 2 km. Best lap, longest jump, best run of tricks; in Play, a race of two laps against three rivals |
 | Coldwing | The cable car uptown, west side, or jump from Luna when she says so (stay aboard and she makes for it) | Noctule, a snowboard | Fastest run down, best run of tricks |
 | Underspan | Under the bridge, east bank | Pipistrelle, a skateboard | Best run of tricks, longest jump |
 
 - **Dirt bike:** A goes, B brakes. In the air, up and down tip the bike: match the slope and it lands faster, nose in and he comes off. B with a direction is a trick. Hold R for a wheelie, up and down to balance, which joins one jump to the next.
 - **Skateboard:** up pushes. Hold A and let go to jump. In the air, left and right spin him, B with a direction is a trick, and R close to a rail grinds it. On the ground R is a manual. The balance shows on the touch screen.
 - **Snowboard:** left and right carve, up tucks, down or B brakes. Hold A and let go to jump, steer to spin, B with a direction grabs. R is a butter: he leans on the tail and turns slowly on it. Three runs: Moonlight (left, rolls and kickers), Timberline (middle, trees and logs), the Flume (right, a half pipe). The lodge at the bottom takes him back up.
+- **On the bike:** A goes, B brakes. Hold R to load the springs and let the lip throw you higher; lean off the lip to stay low. Up and down tip the bike in the air: match the slope you land on. B does a trick. A bank holds you round a corner, the flat does not. Stop behind the start line to begin a race.
+- **On the skateboard:** Up pushes. Hold A to crouch and let go to pop. In the air, B with a direction is a flip (eight of them), and B again while it turns takes it round twice; off a steep wall the same buttons are grabs. R near an edge grinds, and how you come at it and where you lean names it. R on the ground is a manual, with Up a nose manual.
+- **On the snowboard:** turn while crouching to wind up a spin, then let go of A. Up and down flip, B grabs, R presses. Tricks and rails fill the boost; X spends it.
 - **On the mountain:** a trick close to one of the three owls is photographed, and saved to the memory card as `postcard1.bmp` to `postcard3.bmp`. The bell at the top starts an avalanche.
 - Each trick adds a note in the key of the music. `Trick notes` turns that off. A fall ends the run, never the song.
 

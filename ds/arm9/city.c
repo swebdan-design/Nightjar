@@ -23,7 +23,7 @@ int zone(int cx, int cz) {
     return z < 9 ? Z_DOWNTOWN : z < 16 ? Z_VILLAGE : z < 34 ? Z_MIDTOWN : Z_UPTOWN;
 }
 static void part(Bld *b, int n, float a, float bz, float c, float d, float y0, float y1, int m, float dx, float dz) {
-    Part *p = &b->p[b->np++]; *p = (Part){b->x + U(dx), b->z + U(dz), U(a), U(bz), U(c), U(d), U(y0), U(y1), n, m};
+    Small *p = &b->p[b->np++]; *p = (Small){U(dx), U(dz), U(a), U(bz), U(c), U(d), U(y0), U(y1), n, m};
 }
 static void build(Bld *q, float x, float z, float w, float d, float h, int type) {
     q->x = U(x); q->z = U(z); q->w = U(w); q->d = U(d); q->h = U(h); q->type = type; q->np = 0;
