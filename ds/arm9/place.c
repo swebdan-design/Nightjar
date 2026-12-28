@@ -42,7 +42,7 @@ void rider_score(const char *s, int n) { score(s, n); }
 void rider_bank(void) { bank(); }
 void postcards(void) { for (int k = 0; k < 3; k++) if (mtn.took >> k & 1 && !(mtn.took >> (k + 4) & 1)) { mtn.took |= 16 << k; postcard_write(k, mtn.card + k * 6144); } }       // to the card, at a quiet moment
 void rider_reset(void) {
-    static const float at[4][4] = {{0}, {-24, -62, 0, 0}, {5, -24, 0, 0}, {0, 0, 0, 0}}; bool on = rd.on; rd = (Rider){.on = on, .kind = g.place, .x = at[g.place][0], .z = at[g.place][1], .state = R_GROUND, .trick = -1}; if (g.place == 1) { bool back = on && trk.at > 6; moto_spot(back ? trk.at + trk.n - 2 : trk.n - 8, 0, &rd.x, &rd.z, &rd.yaw); if (!back) moto_reset(); } if (g.place == 3) cold_start(&rd.x, &rd.z, &rd.yaw); rd.y = place_h(rd.x, rd.z); if (on) g.p.cam = rd.yaw; }
+    static const float at[4][4] = {{0}, {-2.5f, -79, 0, 0}, {5, -24, 0, 0}, {0, 0, 0, 0}}; bool on = rd.on; rd = (Rider){.on = on, .kind = g.place, .x = at[g.place][0], .z = at[g.place][1], .state = R_GROUND, .trick = -1}; if (g.place == 1) { bool back = on && trk.at > 6; if (on) moto_spot(back ? trk.at + trk.n - 2 : trk.n - 8, 0, &rd.x, &rd.z, &rd.yaw); else rd.yaw = -1.1f; if (!back) moto_reset(); } if (g.place == 3) cold_start(&rd.x, &rd.z, &rd.yaw); rd.y = place_h(rd.x, rd.z); if (on) g.p.cam = rd.yaw; }
 static float slope_at(float x, float z, float s, float c, float e) { return (place_h(x + s * e, z + c * e) - place_h(x - s * e, z - c * e)) / (2 * e); }
 static void wheel_end(void) { Rider *r = &rd; if (r->wheel && r->wt > .5f) score(r->kind == 1 ? "Wheelie" : r->kind == 3 ? r->nollie ? "Nose press" : "Tail press" : r->nollie ? "Nose manual" : "Manual", 30 + (int)(r->wt * 50)); r->wheel = false; r->link = 1.1f; }
 static void leave_ground(float vy) {
@@ -128,7 +128,7 @@ static bool near_ride(void) { return !rd.on && sq(g.p.x - pk.ox - rd.x) + sq(g.p
 void place_enter(void); void place_leave(void); static bool door_out_near(void);
 void place_button(void) {
     Pilot *p = &g.p; if (shut.on) return; if (door_out()) return; if (rd.on) { if (rd.state != R_GROUND || fabsf(rd.f) > 14) return; rd.on = false; bank(); rd.f = 0; rd.wheel = false; rd.clock = false; rd.crouch = 0; p->x = rd.x - cosf(rd.yaw) * 1.8f; p->z = rd.z + sinf(rd.yaw) * 1.8f; keep_in(&p->x, &p->z); p->y = place_h(p->x, p->z); p->x += pk.ox; p->z += pk.oz; p->vx = p->vz = p->vy = 0; p->yaw = p->cam = rd.yaw; p->state = P_GROUND; p->swings = 0; sfx(SFX_DOOR); if (g.place == 3) postcards(); save_now(); }
-    else if (near_ride()) { rd.on = true; rd.state = R_GROUND; rd.f = 0; rd.pitch = rd.roll = 0; sfx(SFX_DOOR); } else { p->say = "The jet can't fit in here"; p->sayt = 2; } }
+    else if (near_ride()) { rd.on = true; rd.state = R_GROUND; rd.f = 0; rd.pitch = rd.roll = 0; sfx(SFX_DOOR); if (g.place == 1 && g.mode && !trk.race && rd.z < -68) say("Stop at the line to race", 5); } else { p->say = "The jet can't fit in here"; p->sayt = 2; } }
 static void to_world(void) { Pilot *p = &g.p; pk.lx = p->x; pk.ly = p->y; pk.lz = p->z; p->x += pk.ox; p->z += pk.oz; }
 static void to_local(void) { Pilot *p = &g.p; p->x = pk.lx; p->y = pk.ly; p->z = pk.lz; }
 
@@ -192,6 +192,6 @@ void place_step(float dt, uint32_t held, uint32_t down) {
     float hx = x - pk.cx, hz = z - pk.cz, D = hypotf(hx, hz); pk.cam = (Cam){pk.cx + pk.ox, pk.cy, pk.cz + pk.oz, D > 1 ? atan2f(hx, hz) : p->cam, clampf(atan2f(y + 1.9f - pk.cy, mx(D, 2)), -1.1f, .5f), rd.on ? rd.steer * -.05f : 0};
     to_world();
 }
-const char *place_hint(void) { return shut.on ? "One moment" : door_out_near() ? "Y: Go out" : rd.on ? "Y: Get off" : near_ride() ? rd.kind == 1 ? "Y: Ride the Pauraque" : rd.kind == 2 ? "Y: Ride the Pipistrelle" : "Y: Ride the Noctule" : "Jet: outside only"; }
+const char *place_hint(void) { return shut.on ? "One moment" : door_out_near() ? "Y: Go out" : rd.on ? "Y: Get off" : near_ride() ? rd.kind == 1 ? "Y: Ride the Pauraque" : rd.kind == 2 ? "Y: Ride the Pipistrelle" : "Y: Ride the Noctule" : rd.kind == 1 ? "Select: to the bike" : "Select: to the board"; }
 const char *place_tip(void) { static char t[40]; if (shut.on) return ""; if (rd.on) { if (rd.sayt > 0) { if (rd.mult > 1) { snprintf(t, sizeof t, "%s x%d", rd.say, rd.mult); return t; } return rd.say; } if (rd.state == R_GRIND || rd.wheel) return rd.kind == 3 ? "Left, right: turn slowly" : rd.state == R_GRIND ? "Left, right: balance" : "Up, down: balance"; if (rd.state == R_AIR) return rd.kind == 1 ? "Up, down: tip  B: trick" : "Turn: spin  B: trick  R: rail"; return rd.kind == 1 ? "A: go  B: brake  R: load springs" : rd.kind == 2 ? "Up: push  A: pop  R: manual" : rd.boost > .1f ? "X: boost  A: jump  R: press" : "A: jump  B: brake  R: press"; } return g.p.sayt > 0 && g.p.say ? g.p.say : "A: jump  B: sprint"; }
 void place_init(void) { pk.notes = true; }
