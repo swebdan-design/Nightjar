@@ -12,6 +12,7 @@ A night starts in Luna at nine in the evening and lasts fifteen minutes. Three j
 - Getting clean away banks the job. Each one brings a player into the band (bass, drums, lead) and marks a hidden vehicle on the map. The Mixer page can bring them in early.
 - Two jobs earn a choice of upgrade at dawn: longer line, faster dive, one more nitro, a fourth round, or being forgotten sooner. Later nights are harder.
 - Let go of R when the dots appear ahead of him: a clean release carries more speed, and linked ones add up. Keep Up held on landing and the speed carries into the run.
+- Close under a wall, with nothing to swing from, hold R: the line goes straight up and pulls him to the edge.
 
 The night number, upgrades and marked vehicles are saved. The hour and the jobs are not. Code: `arm9/night.c`.
 
