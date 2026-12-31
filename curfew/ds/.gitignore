@@ -1,0 +1,5 @@
+build/
+*-test.nds
+*.sav
+*.tmp
+__pycache__/
