@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nightjar Curfew</title>
+<meta name="claude:search" content="Playable concept for Nightjar Curfew, an original first-person DS-style game about urban exploration: a field book of twenty-four forgotten places to find and photograph in an open gothic harbour city called Hallowmere, with a dock and five boats, an airfield with twelve aircraft, eight original cars, a gun, rooftop gliding, seven bell towers, busy streets with traffic, crowds and street emergencies, neon bloom and god rays, generative music, and the full sprite sheets.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Grenze+Gotisch:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1a2422;--deep:#111918;--line:#3d4d48;--paper:#e6eadb;--soft:#b3beb0;--hot:#ff7a55;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--paper);font:400 17px/1.55 "Alegreya Sans",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:1120px;margin:0 auto;padding:20px 16px 80px}
+h1,h2,h3{font-family:"Grenze Gotisch",Georgia,serif;font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(40px,6vw,60px)}h2{font-size:clamp(34px,5vw,46px);margin-bottom:12px}h3{font-size:32px}
+p{margin:0 0 14px;max-width:64ch}section{margin-top:88px}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;background:var(--deep)}
+button{font:500 16px/1.2 "Alegreya Sans",system-ui,sans-serif;color:var(--paper);background:var(--deep);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--soft)}button[aria-pressed=true]{background:var(--paper);color:var(--deep);border-color:var(--paper)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+#game{margin:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:28px;align-items:start}
+.unit{min-width:0;display:grid;gap:10px;max-width:min(100%,calc((100vh - 60px)*.667));width:100%;margin:0 auto}
+.screen{position:relative}.unit canvas{border-radius:4px;touch-action:none}
+#start{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:var(--paper);color:var(--deep);border-color:var(--paper);font-weight:700;font-size:18px;padding:10px 26px}
+.side p{color:var(--soft)}.side h1{margin-bottom:14px}
+dl{margin:0 0 18px;display:grid;grid-template-columns:auto 1fr;gap:5px 14px}dt{font-weight:700}dd{margin:0;color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row+.row{margin-top:10px}
+.pad{display:none;grid-template-columns:repeat(3,48px) 1fr repeat(3,52px);grid-auto-rows:48px;gap:6px;touch-action:none;user-select:none;-webkit-user-select:none}.pad button{padding:0;touch-action:none}
+.show{display:grid;grid-template-columns:1fr 1fr;gap:20px}#turn{cursor:grab;touch-action:pan-y}
+.tabs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin-bottom:20px}.tabs button{display:grid;padding:8px 6px}.tabs span{font-size:14px;opacity:.8}
+.spec{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px}.bars{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;align-items:center;align-content:start}.bars i{display:block;height:10px;background:var(--deep)}.bars i b{display:block;height:100%;background:var(--paper)}
+figure{margin:0}figcaption{margin-top:8px;color:var(--soft);font-size:16px;line-height:1.4}figcaption b{color:var(--paper)}
+#sky{max-width:768px}#parishes{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:22px 18px;margin-top:22px}
+#sheets{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:20px 16px;margin-top:20px}
+.blank{aspect-ratio:4/3;display:grid;place-items:center;background:var(--deep);border:1px dashed var(--line);color:var(--soft)}#pages,#own{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:22px 18px;margin-top:20px}#btabs{grid-template-columns:repeat(5,minmax(0,1fr))}@media(max-width:760px){#btabs{grid-template-columns:repeat(3,minmax(0,1fr))}#boatyard .show{grid-template-columns:1fr}}@media(max-width:480px){#pages,#own{grid-template-columns:1fr 1fr;gap:18px 12px}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px 40px}.two h3{font-size:26px;margin:0 0 6px}
+@media(max-width:900px){#game{grid-template-columns:1fr}.unit{max-width:560px}.pad{display:grid}}
+@media(max-width:760px){#garage .show,.spec,.two{grid-template-columns:1fr}.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}section{margin-top:64px}}
+@media(pointer:coarse){.pad{display:grid}}
+@media(max-width:480px){#parishes{grid-template-columns:1fr}#sheets{grid-template-columns:1fr 1fr}.pad{grid-template-columns:repeat(3,44px) 1fr repeat(3,46px)}}
+#atabs{grid-template-columns:repeat(6,minmax(0,1fr))}@media(max-width:760px){#atabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main>
+<section id="game" aria-label="The game">
+  <div class="unit">
+    <div class="screen"><canvas id="top" width="256" height="192" role="img" aria-label="Upper screen: the view through the Sexton’s eyes"></canvas><button type="button" id="start">Take the wheel</button></div>
+    <canvas id="low" width="256" height="192" role="img" aria-label="Lower screen: a map of Hallowmere and the eight machines. Keys 1 to 8 also call a machine"></canvas>
+    <div class="pad" aria-label="Touch controls">
+      <button type="button" data-k="l" aria-label="L, toll the bell">L</button><button type="button" data-k="up" aria-label="Up">▲</button><button type="button" data-k="g" aria-label="Fire" style="grid-column:5">Fire</button><button type="button" data-k="x" aria-label="X, picture or trick" style="grid-column:6">X</button><button type="button" data-k="r" aria-label="R, slide, throw a line, or picture from a boat" style="grid-column:7">R</button>
+      <button type="button" data-k="left" aria-label="Left" style="grid-column:1">◀</button><button type="button" data-k="down" aria-label="Down">▼</button><button type="button" data-k="right" aria-label="Right">▶</button><button type="button" data-k="y" aria-label="Y, get out, get in or ring" style="grid-column:5">Y</button><button type="button" data-k="b" aria-label="B, brake or run">B</button><button type="button" data-k="a" aria-label="A, go, jump or glide">A</button>
+    </div>
+    <p id="nogl" hidden>This browser can’t draw the 3D picture (it needs WebGL 2). The rest of the page needs it too.</p>
+  </div>
+  <div class="side">
+    <h1>Nightjar Curfew</h1>
+    <p>Hallowmere is full of places nobody goes any more: a shut picture house, a drowned station, a garden among the chimneys. You are the Sexton, with a lantern, a camera and a field book of twenty-four empty pages. Follow the clue on the lower screen, find the way in, and take the picture.</p>
+    <div class="row"><button type="button" id="snd" aria-pressed="false">Sound</button><button type="button" id="tune">New tune</button><button type="button" id="pause" aria-pressed="false">Pause</button></div>
+    <div class="row" id="inks" role="group" aria-label="Picture"></div>
+    <dl style="margin-top:18px">
+      <dt>Arrows, WASD</dt><dd>steer, go, brake; walk; climb and dive</dd>
+      <dt>Space</dt><dd>A: go; jump, then again to glide</dd>
+      <dt>Shift</dt><dd>B: brake; run</dd>
+      <dt>E</dt><dd>R: slide; throw a line; roll a plane; picture from a boat</dd>
+      <dt>Q</dt><dd>L: toll, stuns Dousers, relights lamps</dd>
+      <dt>F</dt><dd>X: take a picture on foot; a machine’s trick</dd>
+      <dt>Enter</dt><dd>Y: get in or out, go through a door, ring a bell</dd>
+      <dt>G, or tap</dt><dd>fire. Hold to keep firing</dd>
+      <dt>1 to 8</dt><dd>swap machine, or tap one below</dd>
+    </dl>
+    <p>Your boats are tied up at Sexton’s Stairs, the dock on the south bank. Aircraft take off only from Merrow Field, but land anywhere. Tap the word at the top of the map to switch between cars, planes and boats. On foot, drag the upper screen to look around.</p>
+  </div>
+</section>
+
+<section id="book">
+  <h2>The field book</h2>
+  <p><b id="pn">0 of 24 pages filled</b>. Eight places have an inside to explore, with two things to find in each. The other eight are on roofs, under a bridge, beside the railway and out in the harbour. Four pages earn you bolt cutters for the chained doors, and nine earn waders for the flooded ones. Your pictures appear here as you take them, and last until you close the page.</p>
+  <div id="pages"></div>
+  <h3 id="ownh" style="margin-top:36px" hidden>Pictures you kept for yourself</h3><div id="own"></div>
+</section>
+
+<section id="boatyard">
+  <h2>Sexton’s Stairs</h2>
+  <p>Your own dock, in the middle of the Shambles waterfront. Go through the gate under the red sign, down the steps, and board from the floating stage. Boats pass under every bridge and out into the harbour, where the lighthouse, the steeple and the hulk are. Step ashore wherever there is a quay.</p>
+  <canvas id="dockpic" width="256" height="192" role="img" aria-label="The dock at night with five boats tied up" style="max-width:768px;margin-bottom:24px"></canvas>
+  <div id="btabs" class="tabs" role="group" aria-label="Boats"></div>
+  <div class="show"><figure><canvas id="bturn" width="256" height="192" role="img" aria-label="The boat on a turntable"></canvas><div class="row" style="margin-top:10px"><button type="button" id="bL">Turn left</button><button type="button" id="bR">Turn right</button><button type="button" id="sail">Take it out</button></div></figure>
+  <div><h3 id="bn"></h3><p id="bw" style="margin-top:8px"></p><p><b id="bk"></b><span id="bx"></span></p><dl><dt>Top speed</dt><dd id="bs"></dd></dl></div></div>
+</section>
+
+<section id="garage">
+  <h2>The garage</h2>
+  <p>Eight original machines, one for each time Hallowmere needed something faster. Each has its own body, cockpit, handling and trick.</p>
+  <div id="tabs" class="tabs" role="group" aria-label="Machines"></div>
+  <div class="show">
+    <figure><canvas id="turn" width="256" height="192" role="img" aria-label="The machine on a turntable"></canvas><div class="row" style="margin-top:10px"><button type="button" id="spinL">Turn left</button><button type="button" id="spinR">Turn right</button><button type="button" id="drive">Drive it</button></div></figure>
+    <figure><canvas id="pit" width="256" height="192" role="img" aria-label="The view from the driver’s seat"></canvas><figcaption>From the driver’s seat. The thing ahead with a hood on a long neck is a Douser.</figcaption></figure>
+  </div>
+  <div class="spec">
+    <div><h3><span id="mn"></span>, <span id="my"></span></h3><p id="mt" style="margin-top:8px"></p><p><b id="mk"></b><span id="mw"></span></p></div>
+    <div class="bars"><span>Speed</span><i><b id="sp"></b></i><span>Pull</span><i><b id="pu"></b></i><span>Grip</span><i><b id="gr"></b></i><span>Body</span><i><b id="bo"></b></i><span>Top speed</span><span id="top2"></span><span>Model</span><span id="quads"></span></div>
+  </div>
+</section>
+
+<section id="hangar">
+  <h2>The hangar</h2>
+  <p>Twelve aircraft stand at Merrow Field. Hold A along a runway to take off. You can set down on a street, a roof or the field, but only a runway gets you up again. Leave a plane elsewhere and the ground crew fetches it home.</p>
+  <div id="atabs" class="tabs" role="group" aria-label="Aircraft"></div>
+  <div class="show">
+    <figure><canvas id="aturn" width="256" height="192" role="img" aria-label="The aircraft on a turntable"></canvas><div class="row" style="margin-top:10px"><button type="button" id="aL">Turn left</button><button type="button" id="aR">Turn right</button><button type="button" id="flyit">Fly it</button></div></figure>
+    <figure><canvas id="apit" width="256" height="192" role="img" aria-label="The view from the pilot’s seat"></canvas><figcaption>From the pilot’s seat. The hooded balloon is a Snuffer; the airship is Luna.</figcaption></figure>
+  </div>
+  <div class="spec"><div><h3 id="an"></h3><p id="aw" style="margin-top:8px"></p><p><b id="ak"></b><span id="ax"></span></p></div><dl style="align-content:start"><dt>Top speed</dt><dd id="as"></dd><dt>Take-off</dt><dd id="al"></dd></dl></div>
+</section>
+
+<section id="city">
+  <h2>Hallowmere</h2>
+  <p>A drowned harbour city with a river through its middle, four bridges and one elevated railway. Merrow Field lies east, across two causeways. It is a single open map, with no loading between parishes. Each parish has one bell tower. Ring it and the windows light, the neighbours come out to cheer, and the music gains a part.</p>
+  <p>The music is HUSH, the same engine Nightjar flies with. It composes as you play: each parish has its own sound, height opens the echo, and trouble brings the drums in. New tune starts another piece.</p>
+  <p>Between bells the city gets on with its night. People cross at the lights, shop at stalls, warm their hands and talk as you pass. Barges, ferries and fishing boats work the river, pigeons scatter, the rain comes and goes. Every minute or so something goes wrong somewhere: a Douser raid, a lamp thief or a house on fire.</p>
+  <canvas id="sky" width="256" height="192" role="img" aria-label="Hallowmere from the air at night"></canvas>
+  <div id="parishes"></div>
+</section>
+
+<section id="art">
+  <h2>The art, as it sits in memory</h2>
+  <p>Sixteen sheets of 256 × 256 fill the DS’s whole picture memory at sixteen shades. The seventeenth, Forgotten places, would be loaded while a door opens. Amber marks what gives off light and red marks the accent ink. Facades are drawn at sixteen pixels to a metre and repeat every sixteen metres.</p>
+  <div id="sheets"></div>
+</section>
+
+<section id="next">
+  <h2>What a DS version would take</h2>
+  <div class="two">
+    <div><h3>Already held to DS limits</h3><p>Both screens are 256 × 192. The view never draws more than 1,536 four-cornered shapes, the most a DS can take in one frame; the last frame used <span id="load">0</span>. The city holds <span id="nq"></span> shapes and <span id="ns"></span> solid objects. The twelve aircraft share five kinds of cockpit. Cockpits are flat pictures, so they cost no shapes.</p></div>
+    <div><h3>Cheats to replace</h3><p>This is a browser concept, not a cartridge file. Lamp pools, headlamp beams, road reflections, neon bloom, god rays and dithering are worked out for every pixel here. A DS would need them baked into the sheets, drawn as see-through shapes, or done by drawing the street twice at half the frame rate.</p></div>
+    <div><h3>Next stage</h3><p>Build one parish and one machine, Bellgate and the Vesper, as a real DS program and measure the frame rate. That decides how much of the lighting survives.</p></div>
+    <div><h3>Not in this concept</h3><p>There is no hand-to-hand fighting and no saving: the field book empties when you close the page. Townsfolk can’t be shot or run over: they jump clear. The other aircraft keep to fixed routes and pass through you.</p></div>
+  </div>
+</section>
+</main>
+<script src="font.js"></script><script src="art.js"></script><script src="mesh.js"></script><script src="city.js"></script><script src="cars.js"></script><script src="air.js"></script><script src="boats.js"></script><script src="delve-art.js"></script><script src="delve.js"></script><script src="life.js"></script><script src="view.js"></script><script src="cockpit.js"></script><script src="hush.js"></script><script src="sound.js"></script><script src="game.js"></script><script src="page.js"></script>
+</body>
+</html>
