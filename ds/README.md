@@ -4,6 +4,17 @@ By Synth Centric.
 
 A real `.nds` homebrew ROM, written in C with [BlocksDS](https://blocksds.skylyrac.net).
 
+## A night (Play only)
+
+A night starts in Luna at nine in the evening and lasts fifteen minutes. Three jobs, in any order: follow a car without being noticed, catch a runner on the roofs, and close one contract from the rifle case. Each is on the map in a white square, and an arrowhead or a wedge at the edge of the picture shows the way.
+
+- After a job somebody comes looking: searchlights, then patrol cars, then a helicopter. The three triangles show how badly. Get out of the light and out of sight until they are gone, or go home to Luna. Loud things bring them too. Standing still in the light gets him caught, which costs that job and about an hour.
+- Getting clean away banks the job. Each one brings a player into the band (bass, drums, lead) and marks a hidden vehicle on the map. The Mixer page can bring them in early.
+- Two jobs earn a choice of upgrade at dawn: longer line, faster dive, one more nitro, a fourth round, or being forgotten sooner. Later nights are harder.
+- Let go of R when the dots appear ahead of him: a clean release carries more speed, and linked ones add up. Keep Up held on landing and the speed carries into the run.
+
+The night number, upgrades and marked vehicles are saved. The hour and the jobs are not. Code: `arm9/night.c`.
+
 ## Play or Listen
 
 The game asks at the start. **Play** has the rifle contracts, the races and a lighter band. **Listen** has free roam and all of the music, with no contracts and no races. X in the menu changes it.

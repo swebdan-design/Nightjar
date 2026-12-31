@@ -13,15 +13,15 @@ const char *snipe_name(void) { return job[sn.k].name; } const char *snipe_clue(i
 static int next_job(void) { for (int i = 0; i < N_JOB; i++) if (!(best[0].combo >> i & 1)) return i; return (int)best[0].jump % N_JOB; }
 // the roof for a contract: the first flat one along its avenue, in the copy of the city nearest to him
 bool snipe_nest(Spot *s) {
-    if (!g.mode) return false;                                       // no contracts when he only came to listen
+    if (!g.mode || !(sn.on || night_wants_shot())) return false;      // no contracts when he only came to listen, and one a night when he did not
     static int at = -1, was_k = -1; static float ph; static Spot keep; float pz = g.p.on ? g.p.z : g.z; int k = sn.on ? sn.k : next_job(); sn.k = k; int c0 = job[k].st + LOOP * fl((pz / ST - job[k].st) / LOOP + .5f);
     if (c0 != at || k != was_k || ph != g.o.height + g.o.density * 9) { if (g.place || hang.on) return false; bool ok = false; for (int q = 0; q < 14 && !ok; q++) { int cx = job[k].ave - (job[k].side < 0), cz = c0 + q; Cell *c = cell(cx, cz); for (int i = 0; i < c->n; i++) { Bld *b = &c->b[i]; if ((b->type != 1 && b->type != 2) || b->h > U(95) || (b->x / 32 - job[k].ave * AVE) * job[k].side > 50) continue; keep = (Spot){b->x / 32.0f - job[k].side * (b->w / 32.0f - 2.2f), b->h / 32.0f, b->z / 32.0f, -job[k].side * PI_F / 2, true, false}; ok = true; break; } } if (!ok) return false; at = c0; was_k = k; ph = g.o.height + g.o.density * 9; }
     *s = keep; return true; }
 bool snipe_near(void) { Spot s; Pilot *p = &g.p; return !sn.on && !g.place && !hang.on && p->on && p->state == P_GROUND && p->y > 15 && snipe_nest(&s) && fabsf(p->y - s.y) < 3 && hypotf(p->x - s.x, p->z - s.z) < 5; }
 static void say(const char *s) { sn.say = s; }
-void snipe_open(void) { Spot s; if (!snipe_nest(&s)) return; int k = sn.k; sn = (Snipe){.on = 1, .k = k, .rounds = 3, .left = 90, .breath = 1, .nx = s.x, .ny = s.y, .nz = s.z, .ax = job[k].ave * AVE - job[k].side * 10, .az = s.z + 8, .zoom = 0, .D = 38, .bus = -1, .dir = 1, .from = g.eye}; g.p.vx = g.p.vz = 0; g.p.yaw = g.p.cam = s.yaw; sfx(SFX_DOOR); }
+void snipe_open(void) { Spot s; if (!snipe_nest(&s)) return; int k = sn.k; sn = (Snipe){.on = 1, .k = k, .rounds = night_has(UP_ROUND) ? 4 : 3, .left = 90, .breath = 1, .nx = s.x, .ny = s.y, .nz = s.z, .ax = job[k].ave * AVE - job[k].side * 10, .az = s.z + 8, .zoom = 0, .D = 38, .bus = -1, .dir = 1, .from = g.eye}; g.p.vx = g.p.vz = 0; g.p.yaw = g.p.cam = s.yaw; sfx(SFX_DOOR); }
 bool snipe_button(void) { if (sn.on) { if (sn.on < 6) { sn.on = 6; sn.t = 0; sn.from = sn.cam; sfx(SFX_DOOR); } return true; } if (!snipe_near()) return false; snipe_open(); return true; }
-static void end(int how, const char *t) { sn.on = how; sn.t = 0; say(t); if (how == 4) { best[0].combo |= 1 << sn.k; best[0].jump++; float took = 90 - sn.left; if (!best[0].lap || took < best[0].lap) best[0].lap = took; music_note(5); g.swell = 1; save_now(); } }
+static void end(int how, const char *t) { sn.on = how; sn.t = 0; say(t); if (how == 4) { best[0].combo |= 1 << sn.k; best[0].jump++; float took = 90 - sn.left; if (!best[0].lap || took < best[0].lap) best[0].lap = took; night_shot(true); save_now(); } }
 // where the mark is this instant. The crowd is made round him
 bool snipe_mark(Person *p) {
     if (!sn.on) return false; int how = job[sn.k].how; float t = g.t - sn.t0, x = job[sn.k].ave * AVE - job[sn.k].side * 15.4f, z = sn.mz, y = 0; int d = sn.dir, fr = (int)(g.t * 5) & 3; bool still = sn.stop > 0;
@@ -54,7 +54,7 @@ void snipe_step(float dt, uint32_t held, uint32_t dn) {
     if (dn & KEY_B) { sn.zoom = (sn.zoom + 1) % 3; sfx(SFX_LINE); } bool want = held & KEY_R; if (want && sn.breath > 0 && !sn.gasp) { sn.hold = true; sn.breath = mx(0, sn.breath - dt * .27f); if (sn.breath <= 0) sn.gasp = true; } else { sn.hold = false; sn.breath = mn(1, sn.breath + dt * .3f); if (sn.breath > .4f && !want) sn.gasp = false; }
     sn.kick *= 1 - mn(1, dt * 6); look(); if ((sn.left -= dt) <= 0) { sn.left = 0; end(5, "Too late. He is gone"); return; }
     if (sn.on == 3) { if (sn.t > .24f) land(); return; }
-    if ((dn & KEY_A) && sn.rounds && sn.t > .5f) { sn.rounds--; sn.on = 3; sn.t = 0; sn.shot = sn.cam; sn.kick = .035f; sn.say = 0; sfx(SFX_LAUNCH); } }
+    if ((dn & KEY_A) && sn.rounds && sn.t > .5f) { sn.rounds--; sn.on = 3; sn.t = 0; sn.shot = sn.cam; sn.kick = .035f; sn.say = 0; sfx(SFX_LAUNCH); night_noise(.3f); } }
 Cam snipe_cam(void) {
     if (sn.on != 1 && sn.on != 6) return sn.cam; float t = clampf(sn.t / (sn.on == 1 ? .8f : .7f), 0, 1); t = t * t * (3 - 2 * t); Cam a = sn.from, b = sn.cam; if (sn.on == 6) { float s = sinf(g.p.cam), c = cosf(g.p.cam); b = (Cam){g.p.x - s * 11, g.p.y + 4.6f, g.p.z - c * 11, g.p.cam, -.2f, 0}; }
     return (Cam){a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.yaw + wrapf(b.yaw - a.yaw) * t, a.pitch + (b.pitch - a.pitch) * t, a.roll * (1 - t)}; }

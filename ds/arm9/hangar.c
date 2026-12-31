@@ -21,6 +21,8 @@ static void inside(void) {
 void hang_enter(void) {
     hang.from = moth() ? 1 + V_HAWKMOTH : g.p.on ? -1 : g.craft ? 1 + g.craft : 0; g.has_way = g.autop = false; if (hang.from < 0) { shut_go(0, 4, 0, .8f, inside); return; }
     float x = g.p.on ? g.p.x : g.x, y = g.p.on ? g.p.y : g.y, z = g.p.on ? g.p.z : g.z, dx = x - g.luna.x, dz = z - g.luna.z; hang.a = dx * g.luna.c - dz * g.luna.s; hang.b = dx * g.luna.s + dz * g.luna.c; hang.h = y - g.luna.y; hang.on = 1; hang.t = 0; hang.len = 1.9f + hypotf(hang.b + 110, hang.a) / 85; g.swell = 1; sfx(SFX_COO); music_note(5); }
+void hang_rescue(const char *note) {                                 // whatever he was doing, he is home
+    hang.from = g.p.on ? moth() ? 1 + V_HAWKMOTH : -1 : g.craft ? 1 + g.craft : 0; g.has_way = g.autop = false; g.ride.in = g.ride.drop = false; g.ride.chute = 0; shut_go(0, 4, 0, .8f, inside); shut.note = note; }
 static void fly_in(float dt) {                                      // round behind her, under the stern and up into the light
     hang.t = mn(1, hang.t + dt / hang.len); if ((1 - hang.t) * hang.len < .3f) shut_go(0, 4, 0, .8f, inside); hang.open = mn(1, hang.open + dt * .8f); float t = hang.t, u = 1 - t, k0 = u * u * u, k1 = 3 * u * u * t, k2 = 3 * u * t * t, k3 = t * t * t, low = mn(hang.h, -46), x, y, z; luna_at((k0 + k1) * hang.a, (k0 + k1) * hang.b - 135 * k2 - 37 * k3, k0 * hang.h + k1 * low - 46 * k2 - 15 * k3, &x, &y, &z);
     float ox = g.p.on ? g.ride.x : g.x, oz = g.p.on ? g.ride.z : g.z, oy = g.p.on ? g.ride.y : g.y, D = hypotf(x - ox, z - oz), was = g.p.on ? g.ride.yaw : g.yaw, yw = t > .8f ? g.luna.yaw : D > .05f ? atan2f(x - ox, z - oz) : was, d = clampf(wrapf(yw - was), -2.6f * dt, 2.6f * dt), roll = clampf(-d / mx(dt, .01f) * .3f, -.7f, .7f), pitch = clampf((y - oy) / mx(D, .3f), -.4f, .4f);
@@ -28,6 +30,9 @@ static void fly_in(float dt) {                                      // round beh
     else { g.x = x; g.y = y; g.z = z; g.yaw = wrapf(was + d); g.cam += wrapf(g.yaw - g.cam) * mn(1, dt * 3); g.roll += (roll - g.roll) * mn(1, dt * 4); g.pitch += (pitch - g.pitch) * mn(1, dt * 4); g.speed = D / mx(dt, .01f); g.boost = 0; }
 }
 static void asleep(void) { city_back(); solids_reset(); hang.on = 0; }
+#ifdef PROBE
+void hang_out(void) { if (hang.on == 2) asleep(); hang.on = 0; shut.on = false; }
+#endif
 static void step_up(void) {                                         // up the stairs, and out behind the jet
     asleep(); Pilot *p = &g.p; float y; park_jet(); luna_at(0, -4, 0, &p->x, &y, &p->z); p->y = luna_top(p->x, p->z); p->sx = p->x; p->sy = p->y; p->sz = p->z; p->yaw = p->cam = g.luna.yaw; p->state = P_GROUND; p->vx = p->vy = p->vz = 0; p->aboard = true; }
 void hang_up(void) { if (hang.on == 2 && hang.t > .3f && !shut.on) { shut_go(0, 4, 0, .6f, step_up); shut.note = "Up on deck"; } }
@@ -40,8 +45,9 @@ static void leave_(int i) {                                         // astern of
     g.p = (Pilot){.on = true, .x = x, .y = y, .z = z, .yaw = yaw, .cam = yaw, .cd = 15, .up = 6, .tl = -.2f}; g.p.by = 1; g.mix = 1; car_in(); g.ride.vy = -12;
     if (!(kinds[k].f & K_AIR)) { g.ride.drop = true; g.ride.ave = (int)floorf(x / AVE + .5f); if (g.ride.ave > 6) g.ride.ave = 6; if (g.ride.ave < -6) g.ride.ave = -6; g.p.say = "Left and right: pick an avenue"; g.p.sayt = 4; } }
 bool hang_juke(void) { return hang.on == 2 && hang.sel < 0 && hang.z > 38.5f && fabsf(hang.x - JUKE_X) < 3.5f; }        // beside the jukebox
+bool hang_bar(void) { return hang.on == 2 && nt.on && hang.sel < 0 && hypotf(hang.x + 13.2f, hang.z + 61) < 5.5f; }
 bool hang_door(void) { return hang.on == 2 && hang.z < -62.5f && fabsf(hang.x) < 6; }
-void hang_button(void) { if (hang.on != 2 || hang.t < .3f || shut.on) return; if (hang.sel >= 0 && hang_has(hang.sel)) leave(hang.sel); else if (hang_door()) hang_up(); else if (hang_juke()) { song_play((g.song + 1) % N_SONG); sfx(SFX_DOOR); } else { g.swell = 0; sfx(SFX_LINE); } }
+void hang_button(void) { if (hang.on != 2 || hang.t < .3f || shut.on) return; if (hang.sel >= 0 && hang_has(hang.sel)) leave(hang.sel); else if (hang_door()) hang_up(); else if (hang_bar()) { nt.board = !nt.board; sfx(SFX_LINE); } else if (hang_juke()) { song_play((g.song + 1) % N_SONG); sfx(SFX_DOOR); } else { g.swell = 0; sfx(SFX_LINE); } }
 void hang_walk(int i) { if (hang.on != 2 || i < 0 || i > N_VEH) return; hang.goal = i; hang.gt = 9; sfx(SFX_LINE); }
 static void keep_off(float *x, float *z, float X, float Z, float w, float d) { float dx = *x - X, dz = *z - Z, px = w - fabsf(dx), pz = d - fabsf(dz); if (px <= 0 || pz <= 0) return; if (px < pz) *x += dx < 0 ? -px : px; else *z += dz < 0 ? -pz : pz; }
 void hang_walls(float *x, float *z) {
@@ -59,7 +65,7 @@ void hang_step(float dt, uint32_t held, uint32_t dn) {
     if (dn & KEY_SELECT) hang_up(); out_there(); }
 void hang_tick(float dt) { if (!hang.on && hang.open > 0) { if ((hang.hold -= dt) < 0) hang.open = mx(0, hang.open - dt * .6f); } }
 Cam hang_cam(void) { return hang.cam; }
-const char *hang_hint(void) { static char t[40]; int i = hang.sel; if (hang.on == 1) return "Flying in"; if (shut.on) return "One moment"; if (i < 0) return hang_door() ? "Y: Up on deck" : hang_juke() ? "Y: Next song" : "Walk up to one"; if (!hang_has(i)) return "Not found yet"; snprintf(t, sizeof t, i && !(kinds[i - 1].f & (K_PLANE | K_AIR)) ? "Y: Drive the %s" : "Y: Fly the %s", i ? kinds[i - 1].name : "Nightjar"); return t; }
+const char *hang_hint(void) { static char t[40]; int i = hang.sel; if (hang.on == 1) return "Flying in"; if (shut.on) return "One moment"; if (i < 0) return hang_bar() ? nt.board ? "Y: Put the list away" : "Y: Tonight's jobs" : hang_door() ? "Y: Up on deck" : hang_juke() ? "Y: Next song" : "Walk up to one"; if (!hang_has(i)) return "Not found yet"; snprintf(t, sizeof t, i && !(kinds[i - 1].f & (K_PLANE | K_AIR)) ? "Y: Drive the %s" : "Y: Fly the %s", i ? kinds[i - 1].name : "Nightjar"); return t; }
 
 // ---------------------------------------------------------------- a car on its way down: a canopy like his own wings, and an avenue to land on
 void drop_step(float dt, int ix, bool gas, bool brake) {

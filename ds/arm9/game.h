@@ -29,14 +29,14 @@ typedef struct { float x, y, z, yaw; bool found, away; } Berth;                 
 typedef struct { float a, x, y, z, yaw, s, c, v; } Luna;
 enum { POSE_IDLE, POSE_RUN, POSE_JUMP = 9, POSE_FALL, POSE_LAND, POSE_CALL, POSE_RIG, POSE_GLIDE };
 typedef struct { int state; float x, y, z, yaw, roll, pitch, boost; bool gear; float t, a, b, c, top; float fx, fy, fz; Spot to; } Jet;
-typedef struct { bool on; int state, pose; float x, y, z, vx, vy, vz, yaw, cam, ph, bank, coy, land, call, wet, cd, up, tl, gs, sink; float sx, sy, sz; int ride, said; float sayt; const char *say; float ax, ay, az, vx_, vz_, len, want, line, again, miss, hung; int side, swings, rig; bool xwall, aboard; int hook; float bx, by, bz, ux, uy, uz, flip, up_; } Pilot;             // b: which way his body points, sprung; u: how fast that turns
+typedef struct { bool on; int state, pose; float x, y, z, vx, vy, vz, yaw, cam, ph, bank, coy, land, call, wet, cd, up, tl, gs, sink; float sx, sy, sz; int ride, said; float sayt; const char *say; float ax, ay, az, vx_, vz_, len, want, line, again, miss, hung; int side, swings, rig; bool xwall, aboard; int hook; float bx, by, bz, ux, uy, uz, flip, up_; bool cue, clean; int flow; float dash, gy, stood; } Pilot;             // b: which way his body points, sprung; u: how fast that turns
 #define ROPE 10
 typedef struct { int state; float t; int n[ROPE][3], o[ROPE][3]; } Rope;                              // 0 none, 1 held, 2 let go and falling. Beads in 1/256 units
 extern Rope rope;      // a: where the line holds. v_: the pivot he turns about
 #define N_MARK 26
 typedef struct { float x, z, s, c; bool on; } Mark;
 typedef struct { bool in, stop, rub; int kind, come; bool drop; int ave; float chute; float ct, lost, spin, wind, wing, hy, boost, heat, ping, vy, x, y, z, yaw, vx, vz, f, slip, steer, roll, rv, pitch, wheel, shake, ding, honk, squeal, mt; int mi; Mark mark[N_MARK]; } Ride;       // the vehicle nearest to him
-typedef struct { bool on; int8_t ave, dir; uint8_t type, lane; float z, v, wait, off, shove, hop; } Car;
+typedef struct { bool on; int8_t ave, dir; uint8_t type, lane, cop; float z, v, wait, off, shove, hop; } Car;
 typedef struct { float x, z, yaw, near; int type, id, frame; float y, fall; } Person;
 #define N_CAR 26
 #define N_FOLK 48
@@ -65,7 +65,7 @@ typedef struct { const char *name; float x, z, dx, dz, w, d; } Door;
 extern Rider rd; extern Place pk; extern PlaceBest best[4]; extern const Door doors[4];
 extern Game g;
 #ifdef PROBE
-#define N_DBG 64
+#define N_DBG 80
 #else
 #define N_DBG 48
 #endif
@@ -122,7 +122,7 @@ const char *place_tip(void);
 typedef struct { int on, sel, from, goal; float t, len, a, b, h, open, hold, x, y, z, cx, cy, cz, gt; Cam cam; } Hang;          // on: 1 flying in, 2 inside. sel: what he stands beside, 0 the jet, else kind + 1, -1 nothing. x, y, z: where he is, in the room. goal: a name he touched, and walks to
 #define JUKE_X -12.2f
 #define JUKE_Z 43.3f
-bool hang_juke(void);
+bool hang_juke(void); bool hang_bar(void);
 extern const float hang_at[N_VEH + 1][4]; void hang_walls(float *x, float *z); void hang_walk(int i); bool hang_door(void); void hang_up(void); void hang_box(int i, float *w, float *nose, float *tail); void walk_in(float dt, uint32_t held, uint32_t dn);
 extern Hang hang; void luna_at(float a, float b, float h, float *x, float *y, float *z); bool hatch_near(void); bool hatch_foot(void); bool hang_has(int i); void hang_enter(void); void hang_button(void); void hang_step(float dt, uint32_t held, uint32_t dn); void hang_tick(float dt); Cam hang_cam(void); const char *hang_hint(void); void drop_step(float dt, int ix, bool gas, bool brake);
 bool luna_north(void);                                        // over the mountain side of the city
@@ -147,6 +147,16 @@ void under_load(uint8_t *mem, Mesh *m); bool under_post(float x, float y, float 
 #define N_JOB 6
 typedef struct { int on, k, zoom, rounds, bus, dir, hit; bool hold, gasp, scared, begun; float t, t0, left, breath, nx, ny, nz, ax, az, D, mz, by, stop, pace, fall, hitf, alarm, kick, wx, wy, ix, iy, dx, dy, sayt; const char *say; Cam from, cam, shot; } Snipe;
 extern Snipe sn; bool snipe_nest(Spot *s); bool snipe_near(void); void snipe_open(void); bool snipe_button(void); bool snipe_mark(Person *p); void snipe_step(float dt, uint32_t held, uint32_t dn); Cam snipe_cam(void); const char *snipe_tip(void); const char *snipe_name(void); const char *snipe_clue(int i); void top_scope(void);
+// night.c: three jobs, whoever comes looking, and the dawn
+enum { JOB_TAIL, JOB_CHASE, JOB_SHOT, N_NJOB }; enum { NJ_OPEN, NJ_AWAY, NJ_DONE }; enum { NP_NIGHT, NP_DAWN }; enum { UP_LINE, UP_WING, UP_NITRO, UP_ROUND, UP_SOFT, N_UP };        // away: done, but he still has to lose them
+typedef struct { int state; bool ready; float x, y, z, cool; } NJob;
+typedef struct { bool on, hit; float x, y, z, px, py, pz; } Beam;                                    // from a roof, and where it lands
+typedef struct { bool on, hit; float x, y, z, vx, vz, yaw, px, py, pz, floor, wash; } Heli;
+typedef struct { bool on, board, seen, was; int n, up, clue, phase, cur, done, layer, times, caught, choice, pick[2]; float clock, heat, hid, grip, copt, kx, kz, sayt; const char *say; NJob job[N_NJOB]; Beam beam[2]; Heli heli;
+    float rx[8], rz[8], tx, tz, tyaw, tv, susp, far, look, pause, reach; int rn, rk;                       // the car he follows, and its way
+    float qx, qy, qz, qyaw, fx, fy, fz, ex, ey, ez, fly, flen, rest, left; int rdir, leaps; } Night;      // the runner on the roofs
+extern Night nt; void night_begin(bool fresh); void night_stop(void); void night_step(float dt, bool paused); bool night_keys(uint32_t dn); void night_choose(int i); bool night_has(int up); bool night_wants_shot(void); bool night_mark(int k, float *x, float *y, float *z); void night_noise(float much); void night_shot(bool hit); bool night_locks(int l); void night_layer(int l); void night_dawn(void);
+void night_time(char *t, int n); const char *night_title(int k); const char *night_line(int k); const char *night_up(int i, int line); void hang_rescue(const char *note); void night_hud(void);
 // mtn.c
 #define COLD_S 6.0f
 #define COLD_X 49
