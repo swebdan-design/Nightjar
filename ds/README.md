@@ -82,6 +82,48 @@ One of each is hidden in the city. A `?` shows on the map when he is near one he
 
 The Pennant and the Bullbat stand on roofs by the two rivers, and are flown in place of the jet. Get out, walk away and press Y, and the jet comes instead; the plane waits where he left it. Luna cannot send those two down.
 
+### The airfield and the Peregrine
+
+Across the east river, level with the park, is an airfield: one long runway, a taxiway, a tower, a terminal and a hangar. The little aeroplane on the map points to it. In the hangar stands the Peregrine, a stealth fighter on the lines of the F-22. Walk up to it and press Y.
+
+Any of the other aircraft can be put down there by hand: come in low over the field and hold B to sink, touch down and brake. A takes off again. Everywhere else Y still lands them by itself.
+
+The Peregrine never lands by itself.
+
+| | On the ground | In the air |
+| --- | --- | --- |
+| D-pad | Left and right steer. Down lifts the nose | Left and right bank. Down pulls, Up pushes |
+| A | Power | Afterburner |
+| B | Brakes | Air brake |
+| R | | Tilts the nozzles: turns tighter than the wings can, and costs speed |
+| Y | Climb out, once stopped | Wheels up or down |
+| Select | | Eject |
+
+- It turns by banking and pulling. A hard turn bleeds speed; below about 80 on the dial it stalls and drops its nose. Push down and add power.
+- To take off: line up, hold A, and pull Down past 95.
+- To land: slow to about 150, wheels down, and point the little circle at the near end of the runway. Four lamps show the slope: two lit is right, more is too high, fewer is too low. Pull gently just before the ground.
+- Pass Mach 1 low down and the boom wakes the street, and the police.
+- Hit something, or come down too hard, and he is thrown clear with his wings. The fighter is back in its hangar when he next goes there. Land it anywhere on the field and it waits where he left it, until he is far away.
+
+### The marina and the boats
+
+On the west bank of the east river, across the water from the airfield, is a wooden pier with five boats. The anchor on the map points to it. Walk up to a boat and press Y.
+
+| Boat | What it is | R |
+| --- | --- | --- |
+| Grebe | A jet ski. It only steers with the throttle on, like the real thing | In the air, with the D-pad: flip or barrel roll |
+| Shearwater | A wooden runabout. It climbs onto the plane and holds a line | Trims the bow up: faster, and turns less |
+| Gannet | An offshore racing catamaran, the fastest thing on the water. It needs room to turn | Both engines at full |
+| Pelican | A harbour tug. Slow and heavy, turns on the spot, and pulls the biggest wake | Water cannon |
+| Tern | A sailing dinghy with no engine. Steer across the wind; straight into it she stops | Up on the foils |
+
+- A is the throttle and B is astern. There are no brakes on a boat: let off early, or go astern.
+- In the Tern, A leans out against the heel and B spills the wind. Heel too far and she goes over.
+- Below its planing speed a boat pushes water and labours. Above it, it skims. The bow comes round first and the rest slides after.
+- The river has a swell, bigger in the rain. Ferries and barges run up and down it and leave steep wakes: cross one fast to jump. A boat's own wake can be jumped too, if he turns back for it.
+- In the air there is nothing to steer with. Up and Down move the bow; land level or lose speed. A roll that is not finished tips him out.
+- Y steps ashore at the pier or either bank, once slow. In midstream Y throws him up to open his wings or call the jet. A boat stays where he leaves it until he is far away, then goes back to the pier.
+
 Luna is the airship. She drifts round the city and is always on the map. From above her, Y lands on her back, or glide down onto it. On deck, Select picks which vehicle is sent down to him where he next lands; that one then waits near him in place of the Dorhawk. In the air close by, R can catch one of her tails.
 
 From beside or below her, Y flies into Luna: the hatch under her stern drops open and he is taken up into the hangar. It works in the jet, the Pennant, the Bullbat and the Hawkmoth, and on foot from her deck ("Go below"). The hangar is a 1950s garage he walks about in: a bar and an armchair at one end, the jet on its turntable at the other, and his vehicles down both sides with the Pennant hung from the roof. The ones he has not found are under dust sheets. Walk up to one and it is outlined and named; Y takes it out. Touching a name on the lower screen walks him to it. Planes and the Hawkmoth leave astern, cars drop under a canopy, and left and right pick the avenue to land on. The jet then waits on her back. The stairs by the bar (or Select) go up on deck.

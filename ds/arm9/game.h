@@ -8,20 +8,21 @@
 #define LOOP 56
 #define PI_F 3.14159265f
 #define U(x) ((int)((x) * 32.0f))              // world units -> 1/32
-enum { Z_RIVER, Z_BOROUGH, Z_PARK, Z_DOWNTOWN, Z_VILLAGE, Z_MIDTOWN, Z_UPTOWN };
+enum { Z_FIELD = 9 }; enum { Z_RIVER, Z_BOROUGH, Z_PARK, Z_DOWNTOWN, Z_VILLAGE, Z_MIDTOWN, Z_UPTOWN };
 enum { M_WALL, M_TRIM, M_LANTERN, M_GLASS = 7 };
 typedef struct { int32_t x, z; int16_t a, b, c, d, y0, y1; uint8_t n, m; } Part;       // frustum, 1/32 units
-typedef struct { int16_t x, z, a, b, c, d, y0, y1; uint8_t n, m; } Small;                                      // the same, as it is kept: x and z counted from the middle of its building
-typedef struct { int32_t x, z; int16_t w, d, h; uint8_t type, np; Small p[8]; } Bld;
-static inline Part part_of(const Bld *b, int k) { const Small *s = &b->p[k]; return (Part){b->x + s->x, b->z + s->z, s->a, s->b, s->c, s->d, s->y0, s->y1, s->n, s->m}; }
+typedef struct { int32_t x : 11, z : 11; uint32_t a : 10; uint32_t b : 10, c : 10, d : 10, m : 2; uint32_t y0 : 14, y1 : 14, n : 4; } Small;        // the same, packed: x and z counted from the middle of its building, glass kept as 3
+typedef struct { int32_t x, z; int16_t w, d, h; uint8_t type, np; Small p[5]; } Bld;       // a landmark has more parts than five, but it is alone in its cell and runs on into the second's room
+static inline Small *parts_of(const Bld *b) { return (Small *)((uintptr_t)b + __builtin_offsetof(Bld, p)); }
+static inline Part part_of(const Bld *b, int k) { const Small *s = parts_of(b) + k; return (Part){b->x + s->x, b->z + s->z, s->a, s->b, s->c, s->d, s->y0, s->y1, s->n, s->m == 3 ? M_GLASS : s->m}; }
 typedef struct { int cx, cz; uint32_t stamp; uint8_t n; Bld b[2]; } Cell;
 typedef struct { float height, density, fog, rain; } Opts;
 typedef struct { float x, y, z, yaw, pitch, roll; } Cam;
 typedef struct { float x, y, z, yaw; bool pad, luna; } Spot;
 enum { J_FLY, J_COMING, J_PARKED };
-enum { P_GROUND, P_AIR, P_GLIDE, P_SWING, P_DRIVE, P_HANG };                              // hang: on a line under something that moves
+enum { P_GROUND, P_AIR, P_GLIDE, P_SWING, P_DRIVE, P_HANG, P_BOAT };                              // hang: on a line under something that moves
 #define ON_LINE(p) ((p)->state == P_SWING || (p)->state == P_HANG)
-enum { V_DORHAWK, V_POORWILL, V_POTOO, V_HAWKMOTH, V_SWIFT, V_FROGMOUTH, V_OILBIRD, V_PENNANT, V_BULLBAT, N_VEH, M_LUNA = N_VEH };
+enum { V_DORHAWK, V_POORWILL, V_POTOO, V_HAWKMOTH, V_SWIFT, V_FROGMOUTH, V_OILBIRD, V_PENNANT, V_BULLBAT, N_VEH, M_LUNA = N_VEH, V_PEREGRINE, V_BOATS };        // the last lives at the airfield and is not one of the garage
 enum { K_SPIN = 1, K_RAM = 2, K_THROW = 4, K_AIR = 8, K_COMES = 16, K_WING = 32, K_NITRO = 64, K_PING = 128, K_PLANE = 256 };
 typedef struct { const char *name; float top, pull, brake, turn, mass, ring[3], r, w, nose, tail, mx, mz; struct { float a, b, w, h; } roof[3]; int f; float lift; } Kind;
 typedef struct { float x, y, z, yaw; bool found, away; } Berth;                                       // away: not at home, he left it here
@@ -251,6 +252,44 @@ void rooftop(void);
 void pilot_button(void);
 void go_street(bool on);
 bool aim_at(Spot *s);                                           // where Y would land
+bool in_wall(float x, float y, float z, float r); void jet_down(void); void jet_away(float x, float z);
+// field.c: the airfield across the east river, and the fighter that lives there
+#define RUN_X 1300.0f
+#define RUN_W 18.0f
+#define RUN_A 1000.0f
+#define RUN_B 1800.0f
+#define BAY_X 1167.0f
+#define BAY_Z 1425.0f
+#define MACH 170.0f
+typedef struct { bool away, gear, ground, belly, wheels, fast, warn, clear; float x, y, z, yaw, path, aoa, load, stall, air, vec, cone, sayt, lit; const char *say; } Fighter;       // away, x to yaw: where he left it. path: which way it is really going, up or down. wheels: the other planes, rolling
+extern Fighter ft; float field_z(float z); bool field_in(float x, float z); bool paved(float x, float z); void fighter_at(float near, float *x, float *y, float *z, float *yaw); bool fighter_near(void); void fighter_in(void); void fighter_leave(void); void fighter_home(void); void fighter_button(void); void fighter_eject(const char *why); void fighter_step(float dt, int ix, int iy, uint32_t held, uint32_t dn); Cam fighter_cam(void); const char *fighter_tip(void); const char *fighter_hint(void); void field_tick(float dt); int roll_down(float dt, int ix, uint32_t held); bool on_approach(float *dist, int *lamps); void fighter_hud(void); void fighter_push(float *x, float *z);
+typedef struct { int x, z; int16_t a, b, y0, y1; bool hold; } Box;                              // a solid box. hold: straight walls, so a line can end on them
+#define N_BOX 222
+typedef struct { int cx, cz, n; bool ok; Box b[N_BOX]; } Solid;
+#define BOAT_ROOM 1640
+bool city_lent(void); Solid *city_solids(void); uint32_t *city_boats(void);
+#ifdef PROBE
+uint32_t ticks_(void);
+#define TIMED(i, x) do { uint32_t T_ = ticks_(); x; dbg[i] = ticks_() - T_; } while (0)
+#else
+#define TIMED(i, x) x
+#endif
+// boat.c: the marina, the boats and the moving water
+enum { B_GREBE, B_SHEARWATER, B_GANNET, B_PELICAN, B_TERN, N_BOAT };
+#define DOCK_Z 1425.0f
+#define DOCK_Y 1.45f
+#define DOCK_X1 792.0f
+#define N_SHIP 4
+#define N_TRAIL 44
+#define N_DROP 40
+#define WAVE_N 22
+#define WAVE_S 6
+typedef struct { const char *name; float top, pull, hump, turn, grip, jet, mass, wake, w, nose, tail, stand, deck; const char *tip; } Hull;      // hump: the speed it planes at. jet: how much of the steering is the engine pushing
+typedef struct { int x, z, age; int16_t s, c, w, a; } Trail;          // where, in 32nds. age: 256ths of a second. s, c: which way, of 256. w: half width, a: how high, in 32nds
+typedef struct { float x, y, z, vx, vy, vz, t; } Drop;
+typedef struct { bool in, luff, jet, done; int kind, spin, way, ti; float x, y, z, yaw, vx, vz, vy, f, steer, plane, pitch, roll, w, air, best, wet, heat, nitro, trim, foil, heel, side, turned, shake, ding, far, eye, time; Trail trail[N_TRAIL]; } Boat;
+typedef struct { bool on; int x0, z0, di; float t; int16_t h[WAVE_N][WAVE_N]; Drop drop[N_DROP]; } Water;
+extern const Hull hulls[N_BOAT]; extern Boat bt; extern Water wt; float dock_z(float z); void boat_at(int k, float near, float *x, float *z, float *yaw); bool boat_left(int k); void ship_at(int i, float near, float *x, float *z, float *v); int ship_kind(int i); float ship_top(float x, float z, float *v); float water_h(float x, float z); void water_step(float dt); bool boat_near(int *which); void boat_in(int k); void boat_button(void); const char *boat_hint(void); const char *boat_tip(void); float wind_dir(void); void boat_step(float dt, int ix, int iy, uint32_t held, uint32_t dn); void boat_tick(float dt); Cam boat_cam(void); const Mesh *mesh_boat(int k);
 // album.c
 const char *song_name(int i);
 const uint8_t *song_theme(void);

@@ -10,7 +10,13 @@
 #include "veh7_bin.h"
 #include "veh8_bin.h"
 #include "veh9_bin.h"
-static const uint8_t *const veh[] = {veh0_bin, veh1_bin, veh2_bin, veh3_bin, veh4_bin, veh5_bin, veh6_bin, veh7_bin, veh8_bin, veh9_bin};
+#include "veh10_bin.h"
+#include "veh11_bin.h"
+#include "veh12_bin.h"
+#include "veh13_bin.h"
+#include "veh14_bin.h"
+#include "veh15_bin.h"
+static const uint8_t *const veh[] = {veh0_bin, veh1_bin, veh2_bin, veh3_bin, veh4_bin, veh5_bin, veh6_bin, veh7_bin, veh8_bin, veh9_bin, veh10_bin, veh11_bin, veh12_bin, veh13_bin, veh14_bin, veh15_bin};
 #define ROOM ((MODEL_BIG + 35) & ~31)
 #define tmp_ (SPARE + SPARE_PAGE)
 #define hero_ (tmp_ + ROOM)
@@ -31,5 +37,6 @@ const Mesh *hang_mesh(int k) { return &all[k]; }
 void hang_load(uint8_t *mem) {
     all = (Mesh *)mem; uint8_t *tmp = mem + 1024, *out = tmp + ROOM; for (int k = 0; k < M_LUNA; k++) { Mesh *m = &all[k]; mesh_load(m, veh[k], veh_big[k], tmp, out); out += (veh_big[k] + 35) & ~31;
         for (int i = 0; i < m->nf; i++) { float A = 0; const int16_t *p = m->v + m->f[i * 4] * 3; for (int e = 1; e < 3; e++) { const int16_t *q = m->v + m->f[i * 4 + e] * 3, *r = m->v + m->f[i * 4 + e + 1] * 3; float ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], wx = r[0] - p[0], wy = r[1] - p[1], wz = r[2] - p[2], a = uy * wz - uz * wy, b = uz * wx - ux * wz, c = ux * wy - uy * wx; A += sqrtf(a * a + b * b + c * c); } A *= .5f / 65536; m->t[i] |= A < .3f ? 32 : A < .62f ? 128 : 0; } music_pump(); } }
+const Mesh *mesh_boat(int k) { static Mesh m[N_BOAT]; uint32_t *room = city_boats(); if (!room[0]) { room[0] = 1; uint8_t *o = (uint8_t *)(room + 1); for (int i = 0; i < N_BOAT; i++) { int n = veh_big[V_BOATS + i]; mesh_load(&m[i], veh[V_BOATS + i], n, tmp_, o); o += (n + 7) & ~3; } } return &m[k]; }          // small, so all five are kept
 const Mesh *mesh_craft(int k) { static Mesh m; static int have = -1; if (have != k) { mesh_load(&m, veh[k], veh_big[k], tmp_, craft_); have = k; } return &m; }
 const Mesh *mesh_luna(void) { static Mesh m; if (!m.v) mesh_load(&m, veh[M_LUNA], veh_big[M_LUNA], tmp_, luna_); return &m; }

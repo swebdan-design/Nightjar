@@ -7,7 +7,7 @@
 #define SPAN (LOOP * ST)
 Night nt; static float mn(float a, float b) { return a < b ? a : b; } static float mx(float a, float b) { return a > b ? a : b; }
 static uint32_t dice = 5; static int roll(int n) { dice = dice * 1664525u + 1013904223u; return (int)((dice >> 16) % (uint32_t)n); } static float rf(void) { return roll(4096) / 4096.0f; }
-static void me(float *x, float *y, float *z, float *v) { if (g.p.on) { *x = g.p.x; *y = g.p.y; *z = g.p.z; *v = g.p.state == P_DRIVE ? fabsf(g.ride.f) : sqrtf(g.p.vx * g.p.vx + g.p.vy * g.p.vy + g.p.vz * g.p.vz); } else { *x = g.x; *y = g.y; *z = g.z; *v = g.speed; } }
+static void me(float *x, float *y, float *z, float *v) { if (g.p.on) { *x = g.p.x; *y = g.p.y; *z = g.p.z; *v = g.p.state == P_BOAT ? fabsf(bt.f) : g.p.state == P_DRIVE ? fabsf(g.ride.f) : sqrtf(g.p.vx * g.p.vx + g.p.vy * g.p.vy + g.p.vz * g.p.vz); } else { *x = g.x; *y = g.y; *z = g.z; *v = g.speed; } }
 static void say(const char *t, float s) { nt.say = t; nt.sayt = s; }
 // nothing built stands between two points
 static bool clear_(float x, float y, float z, float X, float Y, float Z) { int n = (int)(hypotf(X - x, Z - z) / 7) + 1; if (n > 34) n = 34; for (int i = 1; i < n; i++) { float t = (float)i / n, a = x + (X - x) * t, b = z + (Z - z) * t; int A = U(a), B = U(b), H = U(y + (Y - y) * t); Cell *c = cell(fl(a / AVE), fl(b / ST)); for (int k = 0; k < c->n; k++) { const Bld *q = &c->b[k]; if (H < q->h && abs(A - q->x) < q->w && abs(B - q->z) < q->d) return false; } } return true; }
