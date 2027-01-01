@@ -42,7 +42,7 @@ typedef struct { float x, z, yaw, near; int type, id, frame; float y, fall; } Pe
 #define N_CAR 26
 #define N_FOLK 48
 enum { SFX_HORN, SFX_COO = 8, SFX_STEAM, SFX_LINE, SFX_LAUNCH, SFX_DOOR, SFX_CRASH, SFX_SKID };
-enum { SC_FLY, SC_SYNTH, SC_SEQ, SC_ALBUM, SC_SCORE, SC_TUNE, SC_ABOUT, SC_MENU, N_MENU = SC_MENU, N_TURN = SC_ABOUT };                    // L and R turn the pages before About; inside About they turn its own three
+enum { SC_FLY, SC_SYNTH, SC_SEQ, SC_ALBUM, SC_SCORE, SC_TUNE, SC_ABOUT, SC_MENU, N_MENU = SC_MENU, N_TURN = SC_ABOUT };                    // L turns the pages before About; inside About they turn its own three
 extern int about_tab;
 enum { TAB_PAD, TAB_LEAD, TAB_BASS, TAB_DRUM, TAB_ARP, TAB_SONG, TAB_MOOD, N_TAB };
 typedef struct { uint8_t sound[5]; int8_t key, mode; uint8_t style, drone; float v[N_TAB][4]; } Synth;  // sliders 0..1, by tab; key 0..11, mode -1 is automatic; style 0 follows the city
@@ -83,6 +83,8 @@ static inline float hashf(int x, int z, int k) { return H16(x, z, k) * (1.0f / 6
 
 // city.c
 int zone(int cx, int cz);
+#define BANK 719.0f                             // the river starts at the far kerb of the last avenue, and ends at 1100
+static inline float shore(float x) { x = x < 0 ? -x : x; float a = x - BANK, b = 1100 - x; return a < b ? a : b; }          // how far out on the water; below 0 he is on land
 Cell *cell(int cx, int cz);
 void city_reset(void); bool city_tune(float height, float density);
 void city_back(void);

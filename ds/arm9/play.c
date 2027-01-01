@@ -23,14 +23,14 @@ static Solid *boxes(float x, float z) {
     int l = fl(((cz + .5f) - 2.5f) / LOOP + .5f); int bz = U((l * LOOP + 2.5f) * ST);
     for (int e = -1; e < 2; e += 2) s->b[s->n++] = (Box){U(e * 900), bz, U(220), U(5), U(22), U(25), false};
     { int e = x < 0 ? -900 : 900; if (fabsf(x - e) < 260) for (int k = -1; k < 2; k += 2) for (int m = -1; m < 2; m++) s->b[s->n++] = m == 0 ? (Box){U(e + k * 101), bz, U(3.8f), U(6), U(60), U(68), false} : (Box){U(e + k * 101), bz + m * U(4), U(3.2f), U(1.6f), 0, U(66), false}; }          // the towers of the bridge
-    if (x > 640 && x < 860) { float d = dock_z(z); if (fabsf(z - d) < 90) { s->b[s->n++] = (Box){U(746), U(d), U(46), U(3), -64, U(DOCK_Y), false}; for (int e = -1; e < 2; e += 2) for (int i = 0; i < 3; i++) s->b[s->n++] = (Box){U((e > 0 ? 743 : 738) + i * (e > 0 ? 20.5f : 22)), U(d + e * 12), U(.8f), U(9.5f), -64, U(DOCK_Y), false}; } }          // the pier and its fingers
+    if (x > 640 && x < 860) { float d = dock_z(z); if (fabsf(z - d) < 90) { s->b[s->n++] = (Box){U(755.5f), U(d), U(36.5f), U(3), -64, U(DOCK_Y), false}; for (int e = -1; e < 2; e += 2) for (int i = 0; i < 3; i++) s->b[s->n++] = (Box){U((e > 0 ? 743 : 738) + i * (e > 0 ? 20.5f : 22)), U(d + e * 12), U(.8f), U(9.5f), -64, U(DOCK_Y), false}; } }          // the pier and its fingers
 #ifdef PROBE
     if (s->n > dbg[38]) dbg[38] = s->n;
 #endif
     return s;
 }
 static float ground(float x, float z, float feet); float ground_at(float x, float z, float feet) { return ground(x, z, feet); }
-static float base_y(float x, float z) { return zone(fl(x / AVE), fl(z / ST)) == Z_RIVER ? -.6f : .45f; }
+static float base_y(float x, float z) { (void)z; return shore(x) > 0 ? -.6f : .45f; }
 static float ground(float x, float z, float feet) {
     int best = U(base_y(x, z)), X = U(x), Z = U(z), F = U(feet + 1.2f); bool hit = false; Solid *s = boxes(x, z);
     for (int i = 0; i < s->n; i++) { Box *b = &s->b[i]; if (b->y1 > best && b->y1 <= F && abs(X - b->x) < b->a + 10 && abs(Z - b->z) < b->b + 10) { best = b->y1; hit = true; } }
@@ -114,7 +114,7 @@ void pilot_button(void) {
 }
 void jet_call(void) {
     Jet *j = &g.jet; Pilot *p = &g.p; if (j->state == J_COMING) return; if (hatch_foot()) { hang_enter(); return; } if (g.craft) { int k = g.craft; if (k == V_PEREGRINE) { fighter_leave(); g.craft = 0; } else { Berth *b = &g.fleet[k]; b->x = j->x; b->y = j->y - GEAR; b->z = j->z; b->yaw = j->yaw; b->away = true; g.craft = 0; fleet_use(k); } j->x = p->x - sinf(p->cam) * 420; j->z = p->z - cosf(p->cam) * 420; j->y = 170; }          // he left the borrowed plane: his own comes
-    if (p->state == P_SWIM) { float M = p->x < 0 ? -900 : 900, x = clampf(p->x + sinf(p->cam) * 15, M - 186, M + 186), z = p->z + cosf(p->cam) * 15; for (int i = 0; i < 6 && in_wall(x, 3, z, 9); i++) { x += (M - x) * .2f; z += 8; } j->gear = false; send((Spot){x, 1.6f, z, p->cam, false, false}, true); p->say = "The jet will wait over the water"; p->sayt = 3; return; }          // no ground to land on: it comes down to him and hangs there
+    if (p->state == P_SWIM) { float M = p->x < 0 ? -900 : 900, x = clampf(p->x + sinf(p->cam) * 15, M < 0 ? -1086 : BANK + 14, M < 0 ? -BANK - 14 : 1086), z = p->z + cosf(p->cam) * 15; for (int i = 0; i < 6 && in_wall(x, 3, z, 9); i++) { x += (M - x) * .2f; z += 8; } j->gear = false; send((Spot){x, 1.6f, z, p->cam, false, false}, true); p->say = "The jet will wait over the water"; p->sayt = 3; return; }          // no ground to land on: it comes down to him and hangs there
     if (p->state == P_GROUND) p->call = .9f; j->gear = false; float t = p->state == P_GROUND ? 0 : minf(maxf(p->y - ground(p->x, p->z, p->y), 0) / maxf(-p->vy, 5), 8);      // called in the air: meet him where he comes down
     send(spot(p->x + p->vx * t, t > 0 ? ground(p->x + p->vx * t, p->z + p->vz * t, p->y) : p->y, p->z + p->vz * t, p->cam, false), true);
 }
@@ -339,7 +339,7 @@ void game_step(float dt, uint32_t held, uint32_t dn) {
 bool qa_in(float x, float y, float z, float r) { return blocked(x, y, z, r); }
 int off_wall(void) {                                                // checked against the drawn building parts, not the boxes the throw used
     int X = U(g.p.ax), Y = U(g.p.ay), Z = U(g.p.az), cx = fl(g.p.ax / AVE), cz = fl(g.p.az / ST); for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) { Cell *c = cell(cx + i, cz + j); for (int k = 0; k < c->n; k++) for (int q = 0; q < c->b[k].np; q++) { Part w = part_of(&c->b[k], q), *b = &w; if (Y < b->y0 || Y > b->y1) continue; int a = b->a + (b->c - b->a) * (Y - b->y0) / (b->y1 - b->y0), d = b->b + (b->d - b->b) * (Y - b->y0) / (b->y1 - b->y0), ex = abs(X - b->x) - a, ez = abs(Z - b->z) - d, e = ex > ez ? ex : ez; if (e > -20 && e < 20) return 0; } } return 1; }
-int car_stuck(void) { Ride *r = &g.ride; for (int i = 0; i < 3; i++) { const float *k = kinds[r->kind].ring; float X = r->x + sinf(r->yaw) * k[i], Z = r->z + cosf(r->yaw) * k[i]; if (wall_push(&X, &Z, r->y, kinds[r->kind].r - .65f) || zone(fl(X / AVE), fl(Z / ST)) == Z_RIVER) return 1; } return 0; }
+int car_stuck(void) { Ride *r = &g.ride; for (int i = 0; i < 3; i++) { const float *k = kinds[r->kind].ring; float X = r->x + sinf(r->yaw) * k[i], Z = r->z + cosf(r->yaw) * k[i]; if (wall_push(&X, &Z, r->y, kinds[r->kind].r - .65f) || shore(X) > 0) return 1; } return 0; }
 int robot; void probe(int cmd, float x, float y, float z, float yaw) {
     if (cmd == 20) { extern uint32_t luck; robot = (int)x; if (y > 0) luck = (uint32_t)y * 7919; return; }
     if (cmd == 18) { g.mode = (int)x; return; } if (cmd == 19) { trk.at = x; trk.race = 0; moto_spot(x + trk.n, y, &rd.x, &rd.z, &rd.yaw); rd.y = place_h(rd.x, rd.z); rd.f = z; g.p.cam = rd.yaw; return; }
