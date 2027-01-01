@@ -32,7 +32,7 @@ void qa(const Cam *c, uint32_t held) {
         if (g.place == 2 && under_post(cx, c->y, cz, .6f)) m |= 128;
         if (rd.on && rd.state == R_GROUND) { float q = y - solid_h(x, z); if (q < -.35f || q > .6f) m |= 8; }
         if (rd.on && rd.state == R_AIR && y < solid_h(x, z) - .8f) m |= 8;
-        if (rd.on && rd.state != R_CRASH) { if (hypotf(x - ox, z - oz) > 1.2f) { ox = x; oz = z; still = 0; } else if ((still += qa_keys & KEY_B ? 0 : 1 / 30.0f) > 2.5f && robot) m |= 16; } else still = 0;
+        if (rd.on && rd.state != R_CRASH) { if (hypotf(x - ox, z - oz) > 1.2f) { ox = x; oz = z; still = 0; } else if ((still += rd.state == R_GROUND && (g.place == 1 ? qa_keys & KEY_A : qa_keys & KEY_UP) && !(qa_keys & KEY_B) ? 1 / 30.0f : 0) > 1.3f && robot) m |= 16; } else still = 0;
         float dx = x - cx, dz = z - cz, f = (dx * s + dz * k) * cp + (y + 1.6f - c->y) * sp, l = dx * k - dz * s, u = (y + 1.6f - c->y) * cp - (dx * s + dz * k) * sp; if (f < 1.5f || fabsf(l) / f > .74f || fabsf(u) / f > .56f) m |= 64;
         if (!(y > -900 && y < 200) || !(fabsf(x) < 400)) m |= 256;
         if (rd.state == R_CRASH && wascr != R_CRASH) dbg[53]++; wascr = rd.state; dbg[49] = (int)((c->y - h) * 100); dbg[50] = (int)(worst * 100); dbg[51] = (int)(hid * 100); dbg[52] = (int)(hypotf(x - cx, z - cz) * 10); dbg[55] = rd.trick; dbg[56] = (int)(c->pitch * 1000); dbg[57] = (int)(rd.sayt * 100); }
@@ -43,5 +43,5 @@ void qa(const Cam *c, uint32_t held) {
             for (int i = 0; i < N_CAR; i++) if (cars[i].on && cars[i].cop) for (int j = 0; j < N_CAR; j++) if (j != i && cars[j].on && fabsf(car_x(&cars[i]) - car_x(&cars[j])) < 2.6f && fabsf(cars[i].z - cars[j].z) < 5) m |= 512;
             float x = g.p.on ? g.p.x : g.x, y = g.p.on ? g.p.y : g.y, z = g.p.on ? g.p.z : g.z; if (!(held & (KEY_UP | KEY_A)) || hypotf(x - hx, z - hz) + fabsf(y - hy) > 2) { hx = x; hy = y; hz = z; hs = 0; } else if ((hs += 1 / 30.0f) > 5) m |= 16;
             float s = sinf(c->yaw), k = cosf(c->yaw), cp = cosf(c->pitch), sp = sinf(c->pitch), dx = x - c->x, dz = z - c->z, h = y + (g.p.on ? 1.6f : 0) - c->y, f = (dx * s + dz * k) * cp + h * sp, l = dx * k - dz * s, u = h * cp - (dx * s + dz * k) * sp; if (g.mix == 0 || g.mix == 1) if (f < 1.2f || fabsf(l) / f > .74f || fabsf(u) / f > .56f) m |= 32; } }
-    dbg[48] = m; dbg[58] = qa_keys; if (dbg[0] > 2) dbg[59] = dbg[7]; }
+    if (g.place) { dbg[29] = (int)(rd.f * 100); dbg[30] = (int)(rd.yaw * 100) * 10 + rd.state; } dbg[48] = m; dbg[58] = qa_keys; if (dbg[0] > 2) dbg[59] = dbg[7]; }
 #endif

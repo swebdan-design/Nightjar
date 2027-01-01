@@ -53,7 +53,7 @@ typedef struct { uint8_t on, sound, slow, bars, cur, oct, solo, n[4][16]; } Seq;
 typedef struct { uint32_t used, seed; Synth syn; Seq seq; } Slot;
 typedef struct { const char *name; uint32_t seed; uint8_t sound[5]; int8_t key, mode; uint8_t style, drone, v[N_TAB][4], theme[16], sound_theme, slow, has_theme; } Song;
 typedef struct {
-    int mode, screen, sel, tint, tab, song; Synth syn; Seq seq; float songt; bool live, roll_on, arm, picked; Spot aim; Opts o; float x, y, z, yaw, pitch, roll, speed, throttle, t, cam, bend, swell, altT, idle, cd, M, mix;
+    int mode, screen, sel, tint, tab, song; Synth syn; Seq seq; float songt; bool live, roll_on, arm, picked; Spot aim; Opts o; float x, y, z, yaw, pitch, roll, speed, throttle, t, dt, aloft, cam, bend, swell, altT, idle, cd, M, mix;
     bool has_way, autop, touch, street, boost, has_alt; float wx, wz; Cam eye; Jet jet; Pilot p; Ride ride; Berth fleet[N_VEH]; Luna luna; int mine, last, place, craft; float roll_, loop, boom, dive; bool glide; bool order; bool mute[6];
 } Game;
 typedef struct { int nf, nv, np, nc; int16_t *v, *ch; uint16_t *f; uint8_t *t, *id; } Mesh;           // a packed model: np poses of nv corners, nf faces, nc patches
@@ -261,8 +261,8 @@ bool in_wall(float x, float y, float z, float r); void jet_down(void); void jet_
 #define BAY_X 1167.0f
 #define BAY_Z 1425.0f
 #define MACH 170.0f
-typedef struct { bool away, gear, ground, belly, wheels, fast, warn, clear; float x, y, z, yaw, path, aoa, load, stall, air, vec, cone, sayt, lit; const char *say; } Fighter;       // away, x to yaw: where he left it. path: which way it is really going, up or down. wheels: the other planes, rolling
-extern Fighter ft; float field_z(float z); bool field_in(float x, float z); bool paved(float x, float z); void fighter_at(float near, float *x, float *y, float *z, float *yaw); bool fighter_near(void); void fighter_in(void); void fighter_leave(void); void fighter_home(void); void fighter_button(void); void fighter_eject(const char *why); void fighter_step(float dt, int ix, int iy, uint32_t held, uint32_t dn); Cam fighter_cam(void); const char *fighter_tip(void); const char *fighter_hint(void); void field_tick(float dt); int roll_down(float dt, int ix, uint32_t held); bool on_approach(float *dist, int *lamps); void fighter_hud(void); void fighter_push(float *x, float *z);
+typedef struct { bool away, gear, ground, belly, wheels, fast, warn, clear, halt; float ask, x, y, z, yaw, path, aoa, load, stall, air, vec, cone, sayt, lit; const char *say; } Fighter;       // away, x to yaw: where he left it. path: which way it is really going, up or down. wheels: the other planes, rolling
+extern Fighter ft; float field_z(float z); bool field_in(float x, float z); bool paved(float x, float z); void fighter_at(float near, float *x, float *y, float *z, float *yaw); bool fighter_near(void); void fighter_in(void); void fighter_leave(void); void fighter_home(void); void fighter_button(void); void fighter_eject(const char *why); void fighter_step(float dt, int ix, int iy, uint32_t held, uint32_t dn); Cam fighter_cam(void); const char *fighter_tip(void); const char *fighter_hint(void); void field_tick(float dt); int roll_down(float dt, int ix, int iy, uint32_t held); void fighter_wheels(void); bool on_approach(float *dist, int *lamps); void fighter_hud(void); void fighter_push(float *x, float *z);
 typedef struct { int x, z; int16_t a, b, y0, y1; bool hold; } Box;                              // a solid box. hold: straight walls, so a line can end on them
 #define N_BOX 222
 typedef struct { int cx, cz, n; bool ok; Box b[N_BOX]; } Solid;

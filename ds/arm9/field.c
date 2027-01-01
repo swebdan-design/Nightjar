@@ -38,19 +38,22 @@ void fighter_eject(const char *why) {
     float s = sinf(g.yaw), c = cosf(g.yaw), v = mn(g.speed, 44), x = g.x, y = g.y, z = g.z, w = g.yaw; bool hit = why != 0; fighter_home(); g.craft = 0; g.roll = g.pitch = g.boost = 0; jet_away(x - s * 300, z - c * 300);
     g.p = (Pilot){.on = true, .state = P_AIR, .pose = POSE_JUMP, .x = x - s * (hit ? 9 : 2), .y = y + 4, .z = z - c * (hit ? 9 : 2), .vx = s * v * (hit ? -.3f : 1), .vz = c * v * (hit ? -.3f : 1), .vy = 40, .yaw = w, .cam = w, .cd = 14, .up = 4.6f, .tl = -.2f}; g.p.by = 1; g.p.sx = x - s * 12; g.p.sz = z - c * 12; g.p.sy = FLOOR; g.mix = .4f; rope.state = 0;
     g.p.say = why ? why : "Out he goes"; g.p.sayt = 3.5f; g.swell = 1; sfx(SFX_LAUNCH); if (hit) { sfx(SFX_CRASH); g.boom = 1.5f; } }
-void fighter_button(void) {                                         // Y: the wheels in the air, the ladder on the ground
-    if (ft.ground) { if (g.speed > 3) { say("Stop first: hold B", 1.6f); return; } jet_down(); return; }
+void fighter_button(void) {                                         // Y gets out, as it does everywhere: on the ground it stops first, in the air it asks
+    if (ft.ground) { ft.halt = true; if (g.speed > 3) say("Stopping", 1.5f); return; }
+    if (ft.ask > 0) { fighter_eject(0); return; } ft.ask = 2.5f; say("Y again: eject", 2.5f); }
+void fighter_wheels(void) {                                         // X
+    if (ft.ground) return;
     if (!ft.gear && g.speed > 112) { say("Too fast for the wheels", 1.8f); sfx(SFX_COO); return; } ft.gear = !ft.gear; sfx(SFX_DOOR); say(ft.gear ? "Wheels down" : "Wheels up", 1.4f); }
 
 // ---- how it flies
 static void on_ground(float dt, int ix, int iy, uint32_t held) {
-    bool go = held & KEY_A, stop = held & KEY_B; float v = g.speed; ft.lit += ((go ? 1 : 0) - ft.lit) * mn(1, dt * 1.6f); g.boost = ft.lit > .5f;
+    bool go = held & KEY_A; if (go) ft.halt = false; bool stop = ft.halt || held & KEY_B; float v = g.speed; if (ft.halt && v < 1) { ft.halt = false; jet_down(); return; } ft.lit += ((go ? 1 : 0) - ft.lit) * mn(1, dt * 1.6f); g.boost = ft.lit > .5f;
     bool hard = paved(g.x, g.z); float a = ft.lit * (ft.belly ? 0 : 30) - (stop ? 21 : .8f) - (hard ? 0 : 2 + v * .16f) - (ft.belly ? 20 : 0) - v * v * .0009f; v = mx(0, v + a * dt); g.yaw += ix * dt * (v < 24 ? v * .045f : 26 / v);
     ft.path = ft.aoa = 0; ft.load = 1; ft.stall = 0; ft.vec = 0; g.roll += (ix * mn(.06f, v * .002f) - g.roll) * mn(1, dt * 5); float nose = iy > 0 && v > 30 && !ft.belly ? .2f : 0; g.pitch += (nose - g.pitch) * mn(1, dt * 3.4f);
     g.cam += wrapf(g.yaw - g.cam) * mn(1, dt * 3.2f); float x = g.x + sinf(g.yaw) * v * dt, z = g.z + cosf(g.yaw) * v * dt; g.y = FLOOR + (ft.belly ? .9f : GEAR);
     { float s = sinf(g.yaw), c = cosf(g.yaw); bool wall = false; for (int i = -1; i < 2; i++) if (in_wall(x + s * i * 5, 3, z + c * i * 5, 1.6f)) wall = true; if (wall) { if (v > 26) { fighter_eject("Through the wall. He got out"); return; } if (v > 2) sfx(SFX_CRASH); v = 0; x = g.x - s * .3f; z = g.z - c * .3f; } }
     if (!field_in(x, z)) { if (v > 26) { fighter_eject("Off the end. He got out"); return; } v = 0; x = g.x; z = g.z; } g.x = x; g.z = z; g.speed = v; ft.fast = false;
-    if (v > 44 && g.pitch > .12f && !ft.belly) { ft.ground = false; ft.air = 0; ft.path = .07f; ft.clear = false; g.y += .2f; say("Off the ground. Y: wheels up", 3); g.swell = 1; }
+    if (v > 44 && g.pitch > .12f && !ft.belly) { ft.ground = false; ft.air = 0; ft.path = .07f; ft.clear = false; g.y += .2f; say("Off the ground. X: wheels up", 3); g.swell = 1; }
     if (ft.belly && v < 1 && ft.sayt <= 0) say("Y: climb out", 2); }
 static void touch(float sink) {
     float off = fabsf(g.x - RUN_X); bool run = off < RUN_W + 1; if (fabsf(g.roll) > .5f || sink > 17) { fighter_eject("Too hard. He got out"); return; }
@@ -59,7 +62,7 @@ static void touch(float sink) {
     ft.ground = true; sfx(SFX_SKID); music_note(sink < 3.5f ? 8 : 5); if (sink < 3.5f) g.swell = 1; say(!run ? "Down, on the grass" : sink < 3.5f ? off < 6 ? "Perfect. On the line" : "Smooth landing" : sink < 7 ? "Good landing" : "Down, and firm", 4); }
 void fighter_step(float dt, int ix, int iy, uint32_t held, uint32_t dn) {
     g.autop = g.street = g.has_alt = false; if (ft.ground) { on_ground(dt, ix, iy, held); return; }
-    ft.air += dt; bool burn = held & KEY_A, brake = held & KEY_B, vec = held & KEY_R; float v = g.speed, was = v; if (burn && ft.lit < .1f) sfx(SFX_LAUNCH); ft.lit += ((burn ? 1 : 0) - ft.lit) * mn(1, dt * 5); g.boost = ft.lit > .5f;
+    ft.air += dt; ft.ask = mx(0, ft.ask - dt); bool burn = held & KEY_A, brake = held & KEY_B, vec = held & KEY_R; float v = g.speed, was = v; if (burn && ft.lit < .1f) sfx(SFX_LAUNCH); ft.lit += ((burn ? 1 : 0) - ft.lit) * mn(1, dt * 5); g.boost = ft.lit > .5f;
     float stall = ft.gear ? 31 : 37, most = v * v / (stall * stall), top = vec ? 9 : 7.5f; if (most > top) most = top;                  // how many times its own weight the wing can carry
     float bank = ix * (ft.gear ? .75f : 1.32f), rate = (1.6f + mn(v, 110) * .022f) * dt; g.roll += clampf(-bank - g.roll, -rate, rate); float r = -g.roll, cr = cosf(r), sr = sinf(r);
     float hold = mn(cosf(ft.path) / mx(cr, .26f), most), pull = iy > 0 ? mx(0, mn(most * .85f, top) - 1) * (ft.gear ? .4f : 1) : 0, n = mn(hold + pull, most); if (iy < 0) n = ft.gear ? -.3f : -1.6f;
@@ -84,29 +87,30 @@ Cam fighter_cam(void) {
     g.cd += (want - g.cd) * (want < g.cd ? .6f : .07f); float h = cosf(tilt) * g.cd, q = (g.boom > 1 ? (g.boom - 1) * 1.6f : 0) + ft.stall * .35f + ft.lit * .06f; static float pt; pt += (tilt - pt) * .2f;
     return (Cam){g.x - s * h, mx(land_y(g.x - s * h, g.z - c * h, g.y + 4) + 2, g.y + up - sinf(pt) * g.cd + q * sinf(g.t * 80)), g.z - c * h, g.cam, pt - .13f, g.roll * .34f}; }
 
-// ---- the other planes can be put down by hand too: low over the field, hold B
-int roll_down(float dt, int ix, uint32_t held) {
-    if (!field_in(g.x, g.z) || g.y > 45) { ft.wheels = false; return 0; } float low = FLOOR + GEAR; if (held & KEY_A) { if (ft.wheels) { g.has_alt = true; g.altT = 10; } ft.wheels = false; return 0; }
-    if (!ft.wheels && !(held & KEY_B)) return 0; g.has_alt = false;
-    if (g.y > low + .02f) { g.y = mx(low, g.y - dt * (2 + (g.y - low) * .8f)); g.pitch += (.09f - g.pitch) * mn(1, dt * 5); if (g.y <= low + .02f) { ft.wheels = true; sfx(SFX_SKID); music_note(5); say(paved(g.x, g.z) ? "Down. Hold B to stop" : "Down, on the grass", 2.5f); } return 1; }
-    g.speed = mx(0, g.speed - dt * (held & KEY_B ? 19 : 3)); g.boost = 0; g.pitch *= .8f; g.roll *= .8f; g.y = low; g.yaw += ix * dt * mn(g.speed * .03f, .5f); g.cam += wrapf(g.yaw - g.cam) * mn(1, dt * 3); float x = g.x + sinf(g.yaw) * g.speed * dt, z = g.z + cosf(g.yaw) * g.speed * dt; if (in_wall(x, 3, z, 5)) g.speed = 0; else { g.x = x; g.z = z; } if (g.speed < 1.5f) { ft.wheels = false; jet_down(); } return 2; }
+// ---- the other planes land here by hand too, with the same buttons as the Peregrine: fly down to the ground, B brakes, A is power, Down lifts off, Y stops and gets out
+int roll_down(float dt, int ix, int iy, uint32_t held) {             // 2: rolling, and nothing else moves it
+    float low = FLOOR + GEAR; if (!field_in(g.x, g.z)) { ft.wheels = ft.halt = false; return 0; }
+    if (!ft.wheels) { if (g.y > low + .05f || iy > 0) return 0; ft.wheels = true; ft.halt = g.has_alt = g.street = false; sfx(SFX_SKID); music_note(5); say(paved(g.x, g.z) ? "Down" : "Down, on the grass", 1.5f); }
+    bool go = held & KEY_A; if (go) ft.halt = false; bool stop = ft.halt || held & KEY_B; float v = mx(0, g.speed + (stop ? -28 : go ? 24 : -2.5f) * dt); if (v > 75) v = mx(75, v - 30 * dt);
+    g.boost = go; g.pitch *= .8f; g.roll *= .8f; g.y = low; g.yaw += ix * dt * mn(v * .045f, .6f); g.cam += wrapf(g.yaw - g.cam) * mn(1, dt * 3.2f); float x = g.x + sinf(g.yaw) * v * dt, z = g.z + cosf(g.yaw) * v * dt; if (in_wall(x, 3, z, 5) || !field_in(x, z)) v = 0; else { g.x = x; g.z = z; } g.speed = v;
+    if (iy > 0 && v > 14) { ft.wheels = false; g.y += .3f; g.pitch = .12f; return 0; } if (ft.halt && v < 1.5f) { ft.wheels = ft.halt = false; jet_down(); } return 2; }
 
 // ---- what he is told
 bool on_approach(float *dist, int *lamps) {                         // lined up with one end or the other. lamps: how many of the four beside the runway show white, two is right
     float b = field_z(g.z), s = cosf(g.yaw); if (fabsf(s) < .86f || fabsf(g.x - RUN_X) > 130) return false; float at = b + (s > 0 ? RUN_A + 90 : RUN_B - 90), d = (at - g.z) * (s > 0 ? 1 : -1); *dist = d; if (d < 12 || d > 950) return false; float k = (g.y - 2) / d; *lamps = k > .19f ? 4 : k > .145f ? 3 : k > .095f ? 2 : k > .06f ? 1 : 0; return true; }
-const char *fighter_hint(void) { return ft.ground ? g.speed > 3 ? "Rolling" : "Y: Climb out" : ft.gear ? "Y: Wheels up" : "Y: Wheels down"; }
+const char *fighter_hint(void) { return ft.ground ? g.speed > 3 ? "Y: Stop, get out" : "Y: Get out" : ft.ask > 0 ? "Y again: eject" : "Y twice: eject"; }
 const char *fighter_tip(void) {
     float d; int l; if (ft.sayt > 0 && ft.say) return ft.say; if (ft.ground) return ft.belly ? "" : g.speed > 42 ? "Down: lift the nose" : "A: power  B: brakes"; if (ft.stall > .12f) return "Stall: nose down, and A"; if (ft.warn) return "Pull up";
-    if (on_approach(&d, &l) && g.y < 130) return !ft.gear ? d < 700 ? "The runway. Y: wheels down" : "The runway ahead" : l > 2 ? "Too high" : l < 2 ? "Too low" : g.speed > 82 ? "Too fast: hold B" : "On the slope. Hold it"; if (ft.gear && g.y < 14 && field_in(g.x, g.z)) return ft.clear ? "Ease her down" : ""; if (ft.gear && ft.clear && g.speed < 60) return "Slow: A for power"; return ft.air < 9 ? "Down and turn: pull round" : ft.air < 18 ? "A: burner  B: brake  R: vector" : ft.air < 25 ? "Select: eject" : ""; }
+    if (on_approach(&d, &l) && g.y < 130) return !ft.gear ? d < 700 ? "The runway. X: wheels down" : "The runway ahead" : l > 2 ? "Too high" : l < 2 ? "Too low" : g.speed > 82 ? "Too fast: hold B" : "On the slope. Hold it"; if (ft.gear && g.y < 14 && field_in(g.x, g.z)) return ft.clear ? "Ease her down" : ""; if (ft.gear && ft.clear && g.speed < 60) return "Slow: A for power"; return ft.air < 9 ? "Down and turn: pull round" : ft.air < 18 ? "A: burner  B: brake  R: vector" : ft.air < 25 ? "X: wheels up or down" : ""; }
 #ifdef PROBE                                                       // a test pilot with the same buttons as anyone: off the runway, round, and down again
 int fbot; static int leg, tick; void fighter_bot(uint32_t *held, uint32_t *dn) {
     static int on; if (fbot != on) { on = fbot; leg = 0; tick = 0; } if (!fbot || !FTR || g.p.on) return; uint32_t k = 0, d = 0; tick++; float b = field_z(g.z), way = 0, high = 0; bool steer = true;
-    if (leg == 0) { k |= KEY_A; steer = false; if (g.speed > 48) k |= KEY_DOWN; if (!ft.ground && g.y > 14) { d |= KEY_Y; leg = 1; } }
+    if (leg == 0) { k |= KEY_A; steer = false; if (g.speed > 48) k |= KEY_DOWN; if (!ft.ground && g.y > 14) { d |= KEY_X; leg = 1; } }
     else if (leg == 1) { high = 120; if (g.speed < 130) k |= KEY_A; if (g.z > b + 2100) leg = 2; }                      // out, to the north
     else if (leg == 2) { way = PI_F * .999f; high = 95; if (g.speed < 110) k |= KEY_A; if (fabsf(wrapf(way - g.yaw)) < .25f) leg = 3; }       // round to the right, and back past the field
     else if (leg == 3) { way = PI_F + clampf((g.x - 1560) * .004f, -.6f, .6f); high = 80; if (g.speed < 95) k |= KEY_A; if (g.z < b + 560) leg = 4; }
-    else if (leg == 4) { way = 0; high = 68; if (g.speed < 85) k |= KEY_A; else if (g.speed > 95) k |= KEY_B; if (fabsf(wrapf(g.yaw)) < .3f) { leg = 5; if (!ft.gear) d |= KEY_Y; } }
-    else if (leg == 5) { float at = b + RUN_A + 90 - g.z; way = clampf((RUN_X - g.x) * .012f, -.7f, .7f); high = 2 + at * .12f; if (high > 62) high = 62; if (at < 45) high = 3; if (!ft.gear && g.speed < 105 && !(tick & 31)) d |= KEY_Y; if (g.speed < (at < 60 ? 46 : 60)) k |= KEY_A; else if (g.speed > (at < 60 ? 52 : 68)) k |= KEY_B; if (ft.ground) leg = 6; }
+    else if (leg == 4) { way = 0; high = 68; if (g.speed < 85) k |= KEY_A; else if (g.speed > 95) k |= KEY_B; if (fabsf(wrapf(g.yaw)) < .3f) { leg = 5; if (!ft.gear) d |= KEY_X; } }
+    else if (leg == 5) { float at = b + RUN_A + 90 - g.z; way = clampf((RUN_X - g.x) * .012f, -.7f, .7f); high = 2 + at * .12f; if (high > 62) high = 62; if (at < 45) high = 3; if (!ft.gear && g.speed < 105 && !(tick & 31)) d |= KEY_X; if (g.speed < (at < 60 ? 46 : 60)) k |= KEY_A; else if (g.speed > (at < 60 ? 52 : 68)) k |= KEY_B; if (ft.ground) leg = 6; }
     else { steer = false; k |= KEY_B; if (g.speed < 1) { leg = g.z > b + 1500 ? 7 : 0; dbg[26]++; if (leg == 7) { k = 0; d = KEY_Y; } } }
     if (steer) { float e = wrapf(way - g.yaw); if (fabsf(e) > .3f || (fabsf(e) > .02f && (tick & 7) < 1 + fabsf(e) * 26)) k |= e > 0 ? KEY_RIGHT : KEY_LEFT; bool hard = fabsf(e) > .5f; float want = clampf((high - g.y) * .016f, leg == 5 ? -.17f : -.5f, .5f), q = want - ft.path; if (leg == 5 && g.y < 9) want = -.045f, q = want - ft.path; if (hard && q > -.1f) k |= KEY_DOWN; else if (fabsf(q) > .012f && (tick & 3) < 1 + fabsf(q) * 20) k |= q > 0 ? KEY_DOWN : KEY_UP; }
     *held = (*held & (KEY_START | KEY_TOUCH)) | k | d; *dn = (*dn & (KEY_START | KEY_TOUCH)) | d; dbg[29] = leg; }

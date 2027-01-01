@@ -32,21 +32,37 @@ This bakes the art from `../concept/`, synthesises the instrument samples, and w
 
 ## Controls
 
+The same buttons do the same kind of thing in everything he rides, flies or drives:
+
+| Button | Always |
+|---|---|
+| D-pad | Steer, or walk |
+| A | Go: boost, throttle, jump |
+| B | Brake, or sprint on foot |
+| R | The trick: whatever this vehicle does that no other can |
+| Y | In and out: get in, land, stop, get out, go through a door, call something |
+| X | The second thing: wheels, horn, whistle, drop to the street, back to the start |
+| L | Turn the page on the touch screen |
+| Select | Change the ink colour |
+| Start | Menu |
+
 | | Flying | On foot |
 |---|---|---|
 | D-pad | Steer | Run, or steer the glide or swing |
 | A | Boost | Jump. Again in the air: open wings, fold wings. On a line: jump off |
 | B | Brake | Sprint |
-| R | Next page | Hold: throw a line and swing. Let go on the way up to launch |
-| L | Previous page | Next page |
+| R | Hold: turn hard | Hold: throw a line and swing. Let go on the way up to launch |
+| L | Next page | Next page |
 | Y | Land and get out | Beside the car: drive it. Beside the jet: get in. Anywhere else: call the jet |
-| Select | Drop to the street, or climb | |
-| X | Change ink colours | Change ink colours |
+| X | Drop to the street, or climb | Whistle for the Poorwill or the Hawkmoth |
+| Select | Change ink colour | Change ink colour |
 | Start | Menu | Menu |
 
 The white corners ahead of the jet show where Y will land. Above the streets it prefers a flat roof.
 
-The pages (flight, synth, melody, album, mixer, city) sit on the touch screen while the flight goes on above, so the D-pad and buttons always fly and the stylus always tweaks. About, the last item in the menu, has three pages to read: Nightjar, Synth Centric and the music. L and R turn them, or touch a tab.
+The jet goes where it is pointed. Let go of the D-pad and it holds its heading and its height. The one help it gives is in a street: let go within a few degrees of straight and it settles straight. Touch the map and it flies to the mark, and says so; any touch of the D-pad takes over.
+
+The pages (flight, synth, melody, album, mixer, city) sit on the touch screen while the flight goes on above, so the D-pad and buttons always fly and the stylus always tweaks. About, the last item in the menu, has three pages to read: Nightjar, Synth Centric and the music. L turns them, or touch a tab.
 
 ## Driving
 
@@ -59,7 +75,7 @@ The Dorhawk, his car, waits at a kerb and shows on the map as a small coupe, hel
 | B or down | Brake, then reverse |
 | R | Slide |
 | Y | Stop and get out |
-| Select | Horn: traffic ahead gets moving |
+| X | Horn: traffic ahead gets moving |
 | L | Next page |
 
 The speed lever on the touch screen sets the top speed. With the stick centred the car straightens itself along the street. Walls, the embankment, traffic and the parked jet are solid; people jump clear. On foot, he can stand on the roof.
@@ -71,9 +87,9 @@ One of each is hidden in the city. A `?` shows on the map when he is near one he
 | | Good at | Its own trick |
 |---|---|---|
 | Dorhawk | A bit of everything | R slides |
-| Poorwill | Tight gaps and pavements | R spins it right round and it keeps its speed. Select, on foot, whistles it to him |
+| Poorwill | Tight gaps and pavements | R spins it right round and it keeps its speed. X, on foot, whistles it to him |
 | Potoo | Pushing through traffic | Stopped, R throws him up to roof height |
-| Hawkmoth | Any roof or ledge | A up, B down. Hold R to hang on a line under it, let go to launch. Select whistles it over, and Y in mid-air has it catch him |
+| Hawkmoth | Any roof or ledge | A up, B down. Hold R to hang on a line under it, let go to launch. X whistles it over, and Y in mid-air has it catch him |
 | Swift | Straight-line speed; needs a long way to stop | Hold R for wings: near top speed it lifts off the road and passes over the traffic. Hit something hard and he is thrown clear, high enough to glide |
 | Frogmouth | Going through things | R fires a nitro burst, and cars ride up the nose and over the back. Two bursts, then it runs hot and slides until it cools |
 | Oilbird | Finding things | Touch a street on the map and it drives there. R sends out a click that shows every vehicle for a few seconds. The horn parts the traffic |
@@ -86,7 +102,7 @@ The Pennant and the Bullbat stand on roofs by the two rivers, and are flown in p
 
 Across the east river, level with the park, is an airfield: one long runway, a taxiway, a tower, a terminal and a hangar. The little aeroplane on the map points to it. In the hangar stands the Peregrine, a stealth fighter on the lines of the F-22. Walk up to it and press Y.
 
-Any of the other aircraft can be put down there by hand: come in low over the field and hold B to sink, touch down and brake. A takes off again. Everywhere else Y still lands them by itself.
+The jet, the Pennant and the Bullbat can land there by hand too, with the same buttons as the Peregrine: fly down with Up, and a cushion of air softens the last few metres. On the ground A is power, B brakes, and Down lifts off. Y stops and gets out. In the air Y lands them by itself, on the field as anywhere else.
 
 The Peregrine never lands by itself.
 
@@ -96,8 +112,8 @@ The Peregrine never lands by itself.
 | A | Power | Afterburner |
 | B | Brakes | Air brake |
 | R | | Tilts the nozzles: turns tighter than the wings can, and costs speed |
-| Y | Climb out, once stopped | Wheels up or down |
-| Select | | Eject |
+| Y | Stop and climb out | Twice: eject |
+| X | | Wheels up or down |
 
 - It turns by banking and pulling. A hard turn bleeds speed; below about 80 on the dial it stalls and drops its nose. Push down and add power.
 - To take off: line up, hold A, and pull Down past 95.
@@ -130,18 +146,18 @@ Anyone who comes down in either river swims.
 
 - D-pad swims and B swims hard. A kicks up out of the water, high enough to throw a line with R.
 - Y calls a boat: the last one he used comes to him. Y again while it is on its way sends a different one. When it is alongside, Y climbs aboard.
-- Select calls the jet. It comes down and waits just over the water; Y gets in.
+- X calls the jet. It comes down and waits just over the water; Y gets in.
 - Swim at a bank or the pier to climb out.
 
-Luna is the airship. She drifts round the city and is always on the map. From above her, Y lands on her back, or glide down onto it. On deck, Select picks which vehicle is sent down to him where he next lands; that one then waits near him in place of the Dorhawk. In the air close by, R can catch one of her tails.
+Luna is the airship. She drifts round the city and is always on the map. From above her, Y lands on her back, or glide down onto it. On deck, X picks which vehicle is sent down to him where he next lands; that one then waits near him in place of the Dorhawk. In the air close by, R can catch one of her tails.
 
-From beside or below her, Y flies into Luna: the hatch under her stern drops open and he is taken up into the hangar. It works in the jet, the Pennant, the Bullbat and the Hawkmoth, and on foot from her deck ("Go below"). The hangar is a 1950s garage he walks about in: a bar and an armchair at one end, the jet on its turntable at the other, and his vehicles down both sides with the Pennant hung from the roof. The ones he has not found are under dust sheets. Walk up to one and it is outlined and named; Y takes it out. Touching a name on the lower screen walks him to it. Planes and the Hawkmoth leave astern, cars drop under a canopy, and left and right pick the avenue to land on. The jet then waits on her back. The stairs by the bar (or Select) go up on deck.
+From beside or below her, Y flies into Luna: the hatch under her stern drops open and he is taken up into the hangar. It works in the jet, the Pennant, the Bullbat and the Hawkmoth, and on foot from her deck ("Go below"). The hangar is a 1950s garage he walks about in: a bar and an armchair at one end, the jet on its turntable at the other, and his vehicles down both sides with the Pennant hung from the roof. The ones he has not found are under dust sheets. Walk up to one and it is outlined and named; Y takes it out. Touching a name on the lower screen walks him to it. Planes and the Hawkmoth leave astern, cars drop under a canopy, and left and right pick the avenue to land on. The jet then waits on her back. The stairs by the bar (or X) go up on deck.
 
 ## The places
 
 Lamp posts and food carts go over when something hits them at speed, and are mended once he is well away. The towers and deck of the bridges are solid.
 
-Three doors in the city, each with its own sign on the map: a wheel, a board, a peak. Walk up and press Y; the doors slide open, he goes in, and great doors close over both screens while the place is made ready. Inside, Y at the doors goes out again. At the arena he can also drop through the roof. The city loops, so a long flight comes round to the same three. Each place has a vehicle that never leaves it, and the jet cannot follow him in. The music, the pages and the ribbon carry on. Y gets on and off, Select goes back to the start, and the way out is the way in.
+Three doors in the city, each with its own sign on the map: a wheel, a board, a peak. Walk up and press Y; the doors slide open, he goes in, and great doors close over both screens while the place is made ready. Inside, Y at the doors goes out again. At the arena he can also drop through the roof. The city loops, so a long flight comes round to the same three. Each place has a vehicle that never leaves it, and the jet cannot follow him in. The music, the pages and the ribbon carry on. Y gets on and off, X goes back to the start (on the snowboard X is the boost, so stop first), and the way out is the way in.
 
 | | Where | To ride | The point |
 |---|---|---|---|
