@@ -1,5 +1,6 @@
 // Street life: traffic, pedestrians, birds, steam. People and birds are pure functions of place and time; only traffic keeps state.
 #include "game.h"
+#pragma GCC optimize("Os")
 Car cars[N_CAR]; Person folk[N_FOLK]; int n_folk; static uint32_t seed = 9; static bool cold = true;
 static float rnd(void) { seed = seed * 1664525u + 1013904223u; return (seed >> 16) * (1.0f / 65536); }
 static float mn(float a, float b) { return a < b ? a : b; }

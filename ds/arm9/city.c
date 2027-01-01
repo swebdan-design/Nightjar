@@ -1,5 +1,6 @@
 // The island, block by block. Same hash and same numbers as the browser concept, so it is the same city.
 #include "game.h"
+#pragma GCC optimize("Os")
 #include "art.h"
 #include <string.h>
 #define NCELL 512

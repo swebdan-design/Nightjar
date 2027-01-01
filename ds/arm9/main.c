@@ -1,4 +1,5 @@
 #include "game.h"
+#pragma GCC optimize("Os")
 volatile int32_t dbg[N_DBG] __attribute__((aligned(32)));             // read by the emulator test harness
 static volatile uint32_t frames; static void vbl(void) { frames++; }
 static inline uint32_t ticks(void) { return cpuGetTiming(); }
@@ -21,12 +22,18 @@ int main(void) {
         scene(&c, g.t); uint32_t e = ticks(); music_pump(); if (frames == last) { while (GFX_STATUS & BIT(27)) if (GFX_VERTEX_RAM_USAGE) break; dbg[19] = GFX_VERTEX_RAM_USAGE; dbg[20] = GFX_POLYGON_RAM_USAGE; }
         uint32_t h = ticks(); ui_draw(); music_pump(); uint32_t i = ticks();
         while (frames == last) swiWaitForVBlank();                 // the capture needs one full refresh
-        uint32_t f = ticks(); ink_pass(); if (g.place == 3 && pk.ready) { cold_photo(); top_snow(g.t); } else if (hang.on != 2) top_rain(g.o.rain, g.t); if (sn.on) top_scope(); if (!g.live) top_plate(); else if (shut.on && shut.s > 0) shut_draw(); else { if (*tip()) top_text(10, 178, tip(), true); night_hud(); fighter_hud(); }
+        uint32_t f = ticks(); ink_pass(); if (g.place == 3 && pk.ready) { cold_photo(); top_snow(g.t); } else if (hang.on != 2) top_rain(g.o.rain, g.t); if (sn.on) top_scope(); if (!g.live) top_plate(); else if (shut.on && shut.s > 0) shut_draw(); else { const char *say = tip(); if (*say) top_text(10, 178, say, true); night_hud(); fighter_hud(); }
         music_pump(); uint32_t k = ticks();
-        { static int easy, since = 999, lim = 5300, slack; since++; bool torn = GFX_CONTROL & (BIT(12) | BIT(13)); if (torn) GFX_CONTROL |= BIT(12) | BIT(13);          // the 3D chip could not finish the last picture: that costs detail too
+        if (!g.place && hang.on != 2) {                             // the city: how far out the buildings are drawn in full follows the work actually done, a little at a time, so nothing comes and goes
+            extern int reach, packed_; static int rest; int busy = (int)((i - a) + (k - f)); bool torn = GFX_CONTROL & (BIT(12) | BIT(13)); if (torn) GFX_CONTROL |= BIT(12) | BIT(13);
+#ifdef PROBE
+            busy += dbg[40];
+#endif
+            if (busy > 1500000) {} else if (busy > 1078000 || torn || packed_) rest = 0, reach -= reach >> (d > 2 ? 5 : 7); else if (busy > 1025000) rest = 0; else if (++rest > 45) reach += busy < 950000 ? 24 : 8; if (reach < 80 * 32) reach = 80 * 32; if (reach > 260 * 32) reach = 260 * 32;
+        } else { static int easy, since = 999, lim = 5300, slack; since++; bool torn = GFX_CONTROL & (BIT(12) | BIT(13)); if (torn) GFX_CONTROL |= BIT(12) | BIT(13);          // the 3D chip could not finish the last picture: that costs detail too
             if (d > 2 || torn) { if (since < 420) { lim = detail - 150; if (lim < 1900) lim = 1900; } since = slack = 0; detail -= 450; if (detail < 1900) detail = 1900; easy = 0; } else { if (++easy > 45 && detail < lim) { detail += 100; easy = 30; } if (++slack > 200 && lim < 5300) { lim += 100; slack = 0; } } }      // slow machine: draw less, then feel the way back, up to where it was slow last time and only slowly past it
 #ifdef PROBE
-        dbg[39] = detail; if (dbg[40]) { uint32_t w = ticks(); while ((int)(ticks() - w) < dbg[40]); }
+        { extern int reach; dbg[39] = g.place ? detail : reach / 32; } if (dbg[40]) { uint32_t w = ticks(); while ((int)(ticks() - w) < dbg[40]); }
 #endif
         dbg[0] = d; dbg[1] = b - a; dbg[2] = e - b; dbg[3] = k - f; dbg[4] = i - h; dbg[5] = st_polys; dbg[6] = st_verts; dbg[7]++; dbg[8] = (int)g.x; dbg[9] = (int)g.y; dbg[10] = (int)g.z; dbg[11] = g.jet.state; dbg[12] = g.p.on ? g.p.state : -1; if (d > 2) dbg[13]++; if (st_verts > dbg[14]) dbg[14] = st_verts; if ((int32_t)(e - b) > dbg[15]) dbg[15] = e - b; dbg[16] = (int)g.p.x; dbg[17] = (int)g.p.y; dbg[18] = (int)g.p.z; 
 #ifdef PROBE                                                       // a play-tester's eye: is anything wrong in this frame?

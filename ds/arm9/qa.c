@@ -1,5 +1,6 @@
 // Test build only: plays like a person in a hurry, and watches every frame for things that look wrong. Not part of the game
 #include "game.h"
+#pragma GCC optimize("Os")
 #ifdef PROBE
 #include <math.h>
 extern int robot; uint32_t luck = 12345; uint32_t qa_keys; static uint32_t rnd(void) { luck ^= luck << 13; luck ^= luck >> 17; luck ^= luck << 5; return luck; } static float rf(void) { return (rnd() & 0xFFFF) / 65536.0f; }

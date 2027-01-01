@@ -197,7 +197,7 @@ People part around the pilot, talk, wave when he glides over and hold umbrellas 
 
 ## How it works
 
-- `arm9/render.c` draws the city in greys with the 3D hardware, captures it, and turns it into two-colour ink in software. 30 frames a second.
+- `arm9/render.c` draws the city in greys with the 3D hardware, captures it, and turns it into two-colour ink in software. 30 frames a second. Distance haze is mixed in by the hardware at every corner, and buildings hidden behind nearer ones are skipped, so walls keep their windows and the dots stay put.
 - `arm9/city.c` generates the same street plan as the concept, from the same hash, with more flat-roofed towers to land on.
 - `arm9/play.c` holds flight, landing and the pilot. `arm9/ui.c` draws the touch screen.
 - `arm9/drive.c` is the car: grip, collisions and parking. Its model is `../concept/car.js`, 218 flat faces.
