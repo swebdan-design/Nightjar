@@ -32,7 +32,7 @@ const body = brolly => pack(16, 32, 2, (x, y) => { const X = (x - 7.5) / 8 * 1.1
 const dot = pack(16, 16, 2, (x, y) => Math.hypot(x - 7.5, y - 7.5) < 7.6 ? 2 : 0);
 const K = 16, frame = (pose, d, ph, bank, w, tilt) => { const S = Pilot.sprite(K, d / 8 * Math.PI * 2, pose, ph, bank, tilt), foot = Math.round(S.foot), base = pose === 'glide' ? 32 : 61; return pack(w, 64, 2, (x, y) => { const X = x - w / 2 + S.R, Y = y - base + foot, v = X >= 0 && Y >= 0 && X < S.W && Y < S.W ? S.px[Y * S.W + X] : 0; return v === 0 ? 0 : v < 3 ? 1 : 2; }); };
 const POSES = [['idle', 0], ...Array.from({ length: 8 }, (_, i) => ['run', (i + .5) / 8]), ['jump', 0], ['fall', 0], ['land', 0], ['call', 0]], man = [];
-for (const [p, ph] of POSES) for (let d = 0; d < 8; d++) man.push(frame(p, d, ph, 0, 64, .2));
+for (const [p, ph] of POSES) for (let d = 0; d < 8; d++) man.push(frame(p, d, ph, 0, 64, .2)); for (const p of ['tread', 'crawl0', 'crawl1']) for (let d = 0; d < 8; d++) man.push(frame(p, d, 0, 0, 64, p === 'tread' ? .2 : .42));
 // flying pictures are drawn smaller than life, so their pale edge is two dots thick or it would break up
 const thick = (S, X, Y) => { const at = (x, y) => x >= 0 && y >= 0 && x < S.W && y < S.W ? S.px[y * S.W + x] : 0, v = at(X, Y); if (v) return v < 3 ? 1 : 2; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (at(X + i, Y + j) === 4) return 2; return 0; };
 const wings = (d, ph) => { const S = Pilot.sprite(K, d / 8 * Math.PI * 2, 'glide', ph, 0, .55), foot = Math.round(S.foot); return pack(128, 64, 2, (x, y) => thick(S, x - 64 + S.R, y - 32 + foot)); };

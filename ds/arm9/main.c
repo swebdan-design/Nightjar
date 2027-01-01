@@ -23,7 +23,8 @@ int main(void) {
         while (frames == last) swiWaitForVBlank();                 // the capture needs one full refresh
         uint32_t f = ticks(); ink_pass(); if (g.place == 3 && pk.ready) { cold_photo(); top_snow(g.t); } else if (hang.on != 2) top_rain(g.o.rain, g.t); if (sn.on) top_scope(); if (!g.live) top_plate(); else if (shut.on && shut.s > 0) shut_draw(); else { if (*tip()) top_text(10, 178, tip(), true); night_hud(); fighter_hud(); }
         music_pump(); uint32_t k = ticks();
-        { static int easy, since = 999, lim = 5300, slack; since++; if (d > 2) { if (since < 420) { lim = detail - 150; if (lim < 2600) lim = 2600; } since = slack = 0; detail -= 450; if (detail < 2600) detail = 2600; easy = 0; } else { if (++easy > 45 && detail < lim) { detail += 100; easy = 30; } if (++slack > 200 && lim < 5300) { lim += 100; slack = 0; } } }      // slow machine: draw less, then feel the way back, up to where it was slow last time and only slowly past it
+        { static int easy, since = 999, lim = 5300, slack; since++; bool torn = GFX_CONTROL & (BIT(12) | BIT(13)); if (torn) GFX_CONTROL |= BIT(12) | BIT(13);          // the 3D chip could not finish the last picture: that costs detail too
+            if (d > 2 || torn) { if (since < 420) { lim = detail - 150; if (lim < 1900) lim = 1900; } since = slack = 0; detail -= 450; if (detail < 1900) detail = 1900; easy = 0; } else { if (++easy > 45 && detail < lim) { detail += 100; easy = 30; } if (++slack > 200 && lim < 5300) { lim += 100; slack = 0; } } }      // slow machine: draw less, then feel the way back, up to where it was slow last time and only slowly past it
 #ifdef PROBE
         dbg[39] = detail; if (dbg[40]) { uint32_t w = ticks(); while ((int)(ticks() - w) < dbg[40]); }
 #endif

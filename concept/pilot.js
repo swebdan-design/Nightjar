@@ -20,6 +20,10 @@ const Pilot = (() => {
     flip1: { pit: 2.7, lean: .2, th: [1.95, 1.95], kn: [2.2, 2.2], q: [1.3, 1.3], el: [.9, .9], out: .01 },
     flip2: { pit: 4.2, lean: .2, th: [1.95, 1.95], kn: [2.2, 2.2], q: [1.3, 1.3], el: [.9, .9], out: .01 },
     flip3: { pit: 5.6, lean: .2, th: [1.7, 1.7], kn: [1.8, 1.8], q: [1.3, 1.3], el: [.7, .7], out: .04 },
+    // in the water: treading it, then the two halves of a crawl
+    tread: { pit: .12, lean: .03, th: [.7, -.2], kn: [1.1, .5], q: [1.15, 1.35], el: [.15, .1], out: .2 },
+    crawl0: { pit: 1.32, lean: 0, th: [.12, -.22], kn: [.1, .25], q: [2.95, -.2], el: [.1, .1], out: .03 },
+    crawl1: { pit: 1.32, lean: 0, th: [-.22, .12], kn: [.25, .1], q: [-.2, 2.95], el: [.1, .1], out: .03 },
     dive: { pit: 1.45, lean: 0, th: [-.1, .2], kn: [.15, .5], q: [-.4, -.4], el: [.1, .1], out: .14 } };
   const cache = new Map();
   function sprite(k, rel, pose, ph = 0, bank = 0, tilt = .2) {

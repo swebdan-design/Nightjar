@@ -20,7 +20,7 @@ typedef struct { float height, density, fog, rain; } Opts;
 typedef struct { float x, y, z, yaw, pitch, roll; } Cam;
 typedef struct { float x, y, z, yaw; bool pad, luna; } Spot;
 enum { J_FLY, J_COMING, J_PARKED };
-enum { P_GROUND, P_AIR, P_GLIDE, P_SWING, P_DRIVE, P_HANG, P_BOAT };                              // hang: on a line under something that moves
+enum { P_GROUND, P_AIR, P_GLIDE, P_SWING, P_DRIVE, P_HANG, P_BOAT, P_SWIM };                              // hang: on a line under something that moves
 #define ON_LINE(p) ((p)->state == P_SWING || (p)->state == P_HANG)
 enum { V_DORHAWK, V_POORWILL, V_POTOO, V_HAWKMOTH, V_SWIFT, V_FROGMOUTH, V_OILBIRD, V_PENNANT, V_BULLBAT, N_VEH, M_LUNA = N_VEH, V_PEREGRINE, V_BOATS };        // the last lives at the airfield and is not one of the garage
 enum { K_SPIN = 1, K_RAM = 2, K_THROW = 4, K_AIR = 8, K_COMES = 16, K_WING = 32, K_NITRO = 64, K_PING = 128, K_PLANE = 256 };
@@ -28,7 +28,7 @@ typedef struct { const char *name; float top, pull, brake, turn, mass, ring[3], 
 typedef struct { float x, y, z, yaw; bool found, away; } Berth;                                       // away: not at home, he left it here
 #define LUNA_V 9.0f
 typedef struct { float a, x, y, z, yaw, s, c, v; } Luna;
-enum { POSE_IDLE, POSE_RUN, POSE_JUMP = 9, POSE_FALL, POSE_LAND, POSE_CALL, POSE_RIG, POSE_GLIDE };
+enum { POSE_IDLE, POSE_RUN, POSE_JUMP = 9, POSE_FALL, POSE_LAND, POSE_CALL, POSE_TREAD, POSE_CRAWL, POSE_CRAWL2, POSE_RIG, POSE_GLIDE };
 typedef struct { int state; float x, y, z, yaw, roll, pitch, boost; bool gear; float t, a, b, c, top; float fx, fy, fz; Spot to; } Jet;
 typedef struct { bool on; int state, pose; float x, y, z, vx, vy, vz, yaw, cam, ph, bank, coy, land, call, wet, cd, up, tl, gs, sink; float sx, sy, sz; int ride, said; float sayt; const char *say; float ax, ay, az, vx_, vz_, len, want, line, again, miss, hung; int side, swings, rig; bool xwall, aboard; int hook; float bx, by, bz, ux, uy, uz, flip, up_; bool cue, clean, haul; int flow; float dash, gy, stood; } Pilot;             // b: which way his body points, sprung; u: how fast that turns
 #define ROPE 10
@@ -289,7 +289,7 @@ typedef struct { int x, z, age; int16_t s, c, w, a; } Trail;          // where, 
 typedef struct { float x, y, z, vx, vy, vz, t; } Drop;
 typedef struct { bool in, luff, jet, done; int kind, spin, way, ti; float x, y, z, yaw, vx, vz, vy, f, steer, plane, pitch, roll, w, air, best, wet, heat, nitro, trim, foil, heel, side, turned, shake, ding, far, eye, time; Trail trail[N_TRAIL]; } Boat;
 typedef struct { bool on; int x0, z0, di; float t; int16_t h[WAVE_N][WAVE_N]; Drop drop[N_DROP]; } Water;
-extern const Hull hulls[N_BOAT]; extern Boat bt; extern Water wt; float dock_z(float z); void boat_at(int k, float near, float *x, float *z, float *yaw); bool boat_left(int k); void ship_at(int i, float near, float *x, float *z, float *v); int ship_kind(int i); float ship_top(float x, float z, float *v); float water_h(float x, float z); void water_step(float dt); bool boat_near(int *which); void boat_in(int k); void boat_button(void); const char *boat_hint(void); const char *boat_tip(void); float wind_dir(void); void boat_step(float dt, int ix, int iy, uint32_t held, uint32_t dn); void boat_tick(float dt); Cam boat_cam(void); const Mesh *mesh_boat(int k);
+extern const Hull hulls[N_BOAT]; extern Boat bt; extern Water wt; float dock_z(float z); void boat_at(int k, float near, float *x, float *z, float *yaw); bool boat_left(int k); void ship_at(int i, float near, float *x, float *z, float *v); int ship_kind(int i); float ship_top(float x, float z, float *v); float water_h(float x, float z); void water_step(float dt); bool boat_near(int *which); void boat_in(int k); void boat_button(void); void swim_in(void); void swim_step(float dt, int ix, int iy, uint32_t held, uint32_t dn); bool swim_button(void); const char *swim_hint(void); void jet_call(void); float ground_at(float x, float z, float feet); const char *boat_hint(void); const char *boat_tip(void); float wind_dir(void); void boat_step(float dt, int ix, int iy, uint32_t held, uint32_t dn); void boat_tick(float dt); Cam boat_cam(void); const Mesh *mesh_boat(int k);
 // album.c
 const char *song_name(int i);
 const uint8_t *song_theme(void);

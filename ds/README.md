@@ -122,7 +122,16 @@ On the west bank of the east river, across the water from the airfield, is a woo
 - Below its planing speed a boat pushes water and labours. Above it, it skims. The bow comes round first and the rest slides after.
 - The river has a swell, bigger in the rain. Ferries and barges run up and down it and leave steep wakes: cross one fast to jump. A boat's own wake can be jumped too, if he turns back for it.
 - In the air there is nothing to steer with. Up and Down move the bow; land level or lose speed. A roll that is not finished tips him out.
-- Y steps ashore at the pier or either bank, once slow. In midstream Y throws him up to open his wings or call the jet. A boat stays where he leaves it until he is far away, then goes back to the pier.
+- Y steps ashore at the pier or either bank, once slow. In midstream Y dives in, or at speed throws him up to open his wings. A boat stays where he leaves it until he is far away, then goes back to the pier.
+
+### In the water
+
+Anyone who comes down in either river swims.
+
+- D-pad swims and B swims hard. A kicks up out of the water, high enough to throw a line with R.
+- Y calls a boat: the last one he used comes to him. Y again while it is on its way sends a different one. When it is alongside, Y climbs aboard.
+- Select calls the jet. It comes down and waits just over the water; Y gets in.
+- Swim at a bank or the pier to climb out.
 
 Luna is the airship. She drifts round the city and is always on the map. From above her, Y lands on her back, or glide down onto it. On deck, Select picks which vehicle is sent down to him where he next lands; that one then waits near him in place of the Dorhawk. In the air close by, R can catch one of her tails.
 
