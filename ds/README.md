@@ -6,10 +6,22 @@ A real `.nds` homebrew ROM, written in C with [BlocksDS](https://blocksds.skylyr
 
 ## A night (Play only)
 
-A night starts in Luna at nine in the evening and lasts fifteen minutes. Three jobs, in any order: follow a car without being noticed, catch a runner on the roofs, and close one contract from the rifle case. Each is on the map in a white square, and an arrowhead or a wedge at the edge of the picture shows the way.
+A night starts in Luna at nine in the evening and lasts fifteen minutes. Three jobs out of seven, in any order, and a different three each night of the week. Each is on the map in a white square, and an arrowhead or a wedge at the edge of the picture shows the way.
 
-- After a job somebody comes looking: searchlights, then patrol cars, then a helicopter. The three triangles show how badly. Get out of the light and out of sight until they are gone, or go home to Luna. Loud things bring them too. Standing still in the light gets him caught, which costs that job and about an hour.
-- Getting clean away banks the job. Each one brings a player into the band (bass, drums, lead) and marks a hidden vehicle on the map. The Mixer page can bring them in early.
+| Job | What to do |
+|---|---|
+| Follow a car | Stay close enough to see where he goes, and far enough not to be seen |
+| Catch the runner | He crosses the city by the roofs |
+| The rifle case | One contract, one mark |
+| The smuggler | A launch on the east river. Take a boat, get alongside and hold it there, or drop aboard |
+| The night mail | Sweep a parcel off a roof from the air, then land with it at the airfield before they leave |
+| The getaway | Stop beside him in any car, then drive. They are after him from the moment the door shuts |
+| Three parcels | Three roofs on foot against the clock, by line, wing or wheel. No engines in the air |
+
+- The smuggler, the mail and the parcels can be done without anyone noticing, and then they are banked on the spot.
+- Every third night it snows: white streets, lawns and roofs, and tyres that hold half as well. On the City page, touch the word Rain to change it to Snow at any time.
+- After the other jobs somebody comes looking: searchlights, then patrol cars, then a helicopter. The three triangles show how badly. Get out of the light and out of sight until they are gone, or go home to Luna. Loud things bring them too. Standing still in the light gets him caught, which costs that job and about an hour.
+- Getting clean away banks the job. The night opens with everyone playing but the lead; the first job brings that in, and the others move the band on to its next part. Each job also marks a hidden vehicle on the map. The Mixer page can bring the lead in early.
 - Two jobs earn a choice of upgrade at dawn: longer line, faster dive, one more nitro, a fourth round, or being forgotten sooner. Later nights are harder.
 - Let go of R when the dots appear ahead of him: a clean release carries more speed, and linked ones add up. Keep Up held on landing and the speed carries into the run.
 - Close under a wall, with nothing to swing from, hold R: the line goes straight up and pulls him to the edge.
@@ -213,4 +225,3 @@ The generative composer is HUSH, a private engine, so it is not in this reposito
 
 - Tested in the melonDS core, not yet on a real DS.
 - Not included: link flight and the concept's full-colour nights.
-- The jet is a Batwing homage and needs its own design before any release.

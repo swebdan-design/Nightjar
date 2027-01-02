@@ -45,17 +45,17 @@ const DS = (() => {
 
   const SIGNS = [];                                                          // filled with lettering by ui.js
 
-  // ---- the Nightjar: a black bat-winged jet. Built from wing stations [x, leading edge z, trailing edge z]; nose is +z
+  // ---- the Nightjar, drawn from the bird: long wings bent at the wrist, a white bar near each tip, a big head, a long barred tail.
+  // Each face is [material, corner, corner, ...] and carries the number of the part it belongs to; nose is +z
   const JET = (() => {
-    const f = [], W = [[0, 3.6, -6.4], [1.5, 4, -3.5], [2.7, 4.6, -5.6], [3.8, 5, -2.9], [5.1, 5, -2.5], [6.5, 4.6, -5], [7.6, 3.9, -2.2], [9, 2.5, -1.7], [10.2, .3, -2.9], [10.9, -4.9, -5]];
-    const y = x => .35 - x * x * .012;
-    for (const s of [-1, 1]) {
-      for (let i = 0; i < W.length - 1; i++) { const [a, l, t] = W[i], [b, m, u] = W[i + 1]; f.push([i % 2 ? 3 : 4, [s * a, y(a), l], [s * b, y(b), m], [s * b, y(b), u], [s * a, y(a), t]]); }
-      f.push([3, [s * .5, .3, 3.4], [s * 1.25, .1, 8.4], [s * 1.9, .3, 3.9]], [4, [s * .5, .3, 3.4], [s * 1.25, .1, 8.4], [s * 1.2, 1, 3]]);        // twin prongs
-      f.push([5, [s * 1.7, .5, .6], [s * 2.9, .5, .6], [s * 2.9, 1.3, -1.2], [s * 1.7, 1.3, -1.2]], [3, [s * 1.7, 1.3, -1.2], [s * 2.9, 1.3, -1.2], [s * 2.6, .6, -4.8], [s * 2, .6, -4.8]], [4, [s * 2.9, .5, .6], [s * 2.9, 1.3, -1.2], [s * 2.6, .6, -4.8]]); // engines
-    }
-    const R = [[4.6, .3, .25, .4], [2.6, 1.05, .9, .45], [.2, 1.25, 1.45, .5], [-3, .8, 1, .5], [-6.6, .15, .25, .4]].map(([z, w, h, b]) => [[-w, b, z], [-w * .5, b + h, z], [w * .5, b + h, z], [w, b, z]]);
-    for (let k = 0; k < 4; k++) for (let i = 0; i < 3; i++) f.push([k === 1 ? 6 : i === 1 ? 5 : 3, R[k][i], R[k][i + 1], R[k + 1][i + 1], R[k + 1][i]]);
+    const f = [], K = .74, add = (m, id, ...p) => { const q = [m, ...p.map(([x, y, z]) => [x * K, y, z * K + 1.6])]; q.id = id; f.push(q); };
+    for (const s of [-1, 1]) { const w = (x, y, z) => [x * s, y, z];
+      add(5, 1, w(0, .95, 7), w(1.15, .55, 5), w(1.35, .75, -2), w(0, 1.35, -2)); add(3, 1, w(0, .95, 7), w(0, -.1, 7.2), w(1.15, .55, 5));                     // the body, flat on top, and its beak
+      add(5, 1, w(0, 1.35, -2), w(1.35, .75, -2), w(.6, .55, -8), w(0, .85, -8)); add(3, 1, w(0, -.5, 3), w(1.15, .55, 5), w(1.35, .75, -2), w(0, -.5, -3));
+      add(3, 2, w(1.1, .6, 4.4), w(6.4, 1.9, 5.6), w(6.2, 1.8, -1.2), w(1.3, .6, -4.2)); add(3, 2, w(6.4, 1.9, 5.6), w(10.2, 1.5, 2.6), w(9, 1.5, -1.6), w(6.2, 1.8, -1.2));
+      add(6, 4, w(10.2, 1.5, 2.6), w(12, 1.3, .2), w(10.4, 1.35, -3.4), w(9, 1.5, -1.6)); add(3, 5, w(12, 1.3, .2), w(15, .6, -7.4), w(10.4, 1.35, -3.4));           // the white bar, and the tip beyond it
+      add(3, 6, w(.1, .8, -7.6), w(.6, .5, -7.6), w(2.3, .5, -14), w(.9, .6, -14.6)); for (const z of [-9.4, -11.8]) add(6, 7, w(.3 - (z + 7.6) * .1, .84, z), w(.6 - (z + 7.6) * .25, .72, z), w(.7 - (z + 7.6) * .27, .72, z - .9), w(.4 - (z + 7.6) * .11, .84, z - .9));
+      add(6, 8, w(.15, 1.3, 5.1), w(.72, 1.1, 4.7), w(.78, 1.22, 2.9), w(.15, 1.5, 2.9)); }        // two eyes of glass
     return f;
   })();
 

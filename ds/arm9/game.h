@@ -54,7 +54,7 @@ typedef struct { uint32_t used, seed; Synth syn; Seq seq; } Slot;
 typedef struct { const char *name; uint32_t seed; uint8_t sound[5]; int8_t key, mode; uint8_t style, drone, v[N_TAB][4], theme[16], sound_theme, slow, has_theme; } Song;
 typedef struct {
     int mode, screen, sel, tint, tab, song; Synth syn; Seq seq; float songt; bool live, roll_on, arm, picked; Spot aim; Opts o; float x, y, z, yaw, pitch, roll, speed, throttle, t, dt, aloft, cam, bend, swell, altT, idle, cd, M, mix;
-    bool has_way, autop, touch, street, boost, has_alt; float wx, wz; Cam eye; Jet jet; Pilot p; Ride ride; Berth fleet[N_VEH]; Luna luna; int mine, last, place, craft; float roll_, loop, boom, dive; bool glide; bool order; bool mute[6];
+    bool has_way, autop, touch, street, boost, has_alt; float wx, wz; Cam eye; Jet jet; Pilot p; Ride ride; Berth fleet[N_VEH]; Luna luna; int mine, last, place, craft; bool snow; float roll_, loop, boom, dive; bool glide; bool order; bool mute[6];
 } Game;
 typedef struct { int nf, nv, np, nc; int16_t *v, *ch; uint16_t *f; uint8_t *t, *id; } Mesh;           // a packed model: np poses of nv corners, nf faces, nc patches
 // ---- the places to play
@@ -151,13 +151,15 @@ void under_load(uint8_t *mem, Mesh *m); bool under_post(float x, float y, float 
 typedef struct { int on, k, zoom, rounds, bus, dir, hit; bool hold, gasp, scared, begun; float t, t0, left, breath, nx, ny, nz, ax, az, D, mz, by, stop, pace, fall, hitf, alarm, kick, wx, wy, ix, iy, dx, dy, sayt; const char *say; Cam from, cam, shot; } Snipe;
 extern Snipe sn; bool snipe_nest(Spot *s); bool snipe_near(void); void snipe_open(void); bool snipe_button(void); bool snipe_mark(Person *p); void snipe_step(float dt, uint32_t held, uint32_t dn); Cam snipe_cam(void); const char *snipe_tip(void); const char *snipe_name(void); const char *snipe_clue(int i); void top_scope(void);
 // night.c: three jobs, whoever comes looking, and the dawn
-enum { JOB_TAIL, JOB_CHASE, JOB_SHOT, N_NJOB }; enum { NJ_OPEN, NJ_AWAY, NJ_DONE }; enum { NP_NIGHT, NP_DAWN }; enum { UP_LINE, UP_WING, UP_NITRO, UP_ROUND, UP_SOFT, N_UP };        // away: done, but he still has to lose them
+enum { JOB_TAIL, JOB_CHASE, JOB_SHOT, JOB_BOAT, JOB_DROP, JOB_RIDE, JOB_ROOF, N_KIND };
+#define N_NJOB 3                                                     // of the seven, this many a night
+enum { NJ_OPEN, NJ_AWAY, NJ_DONE, NJ_NONE }; enum { NP_NIGHT, NP_DAWN }; enum { UP_LINE, UP_WING, UP_NITRO, UP_ROUND, UP_SOFT, N_UP };        // away: done, but he still has to lose them
 typedef struct { int state; bool ready; float x, y, z, cool; } NJob;
 typedef struct { bool on, hit; float x, y, z, px, py, pz; } Beam;                                    // from a roof, and where it lands
 typedef struct { bool on, hit; float x, y, z, vx, vz, yaw, px, py, pz, floor, wash; } Heli;
-typedef struct { bool on, board, seen, was; int n, up, clue, phase, cur, done, layer, times, caught, choice, pick[2]; float clock, heat, hid, grip, copt, kx, kz, sayt; const char *say; NJob job[N_NJOB]; Beam beam[2]; Heli heli;
+typedef struct { bool on, board, seen, was; int n, up, clue, phase, cur, done, layer, times, caught, choice, pick[2]; float clock, heat, hid, grip, copt, kx, kz, sayt; const char *say; NJob job[N_KIND]; int8_t slot[N_NJOB]; Beam beam[2]; Heli heli;
     float rx[8], rz[8], tx, tz, tyaw, tv, susp, far, look, pause, reach; int rn, rk;                       // the car he follows, and its way
-    float qx, qy, qz, qyaw, fx, fy, fz, ex, ey, ez, fly, flen, rest, left; int rdir, leaps; } Night;      // the runner on the roofs
+    float qx, qy, qz, qyaw, fx, fy, fz, ex, ey, ez, fly, flen, rest, left; int rdir, leaps; bool set; float bump; } Night;      // the runner on the roofs. For the other jobs q is where to go, and left the time. set: that place is settled
 extern Night nt; void night_begin(bool fresh); void night_stop(void); void night_step(float dt, bool paused); bool night_keys(uint32_t dn); void night_choose(int i); bool night_has(int up); bool night_wants_shot(void); bool night_mark(int k, float *x, float *y, float *z); void night_noise(float much); void night_shot(bool hit); bool night_locks(int l); void night_layer(int l); void night_dawn(void);
 void night_time(char *t, int n); const char *night_title(int k); const char *night_line(int k); const char *night_up(int i, int line); void hang_rescue(const char *note); void night_hud(void);
 // mtn.c
@@ -240,7 +242,7 @@ void set_tint(int i);
 void top_text(int x, int y, const char *s, bool plate);
 void top_plate(void);
 
-void top_snow(float t);
+void top_snow(float t, int n); void season(bool snow);
 void top_rain(float amount, float t);
 extern int st_polys, st_verts, detail;
 // play.c

@@ -10,7 +10,7 @@ int main(void) {
     uint32_t last = frames, first = ticks(); (void)first;
     while (1) {
         while (frames - last < 2) swiWaitForVBlank();
-        uint32_t d = frames - last; last = frames; top_flip(); capture_on(); uint32_t a = ticks();
+        uint32_t d = frames - last; last = frames; top_flip(); season(g.snow && !g.place); capture_on(); uint32_t a = ticks();
         scanKeys(); uint32_t held = keysHeld(), dn = keysDown(); if (held & KEY_TOUCH) { touchPosition t; touchRead(&t); ui_touch(t.px, t.py, dn & KEY_TOUCH); } else g.touch = false;
 #ifdef PROBE                                                       // emulator tests only: jump to a place
         if (dbg[24]) { extern void probe(int, float, float, float, float); probe(dbg[24], dbg[25], dbg[26], dbg[27], dbg[28] / 1000.0f); dbg[24] = 0; }
@@ -22,7 +22,7 @@ int main(void) {
         scene(&c, g.t); uint32_t e = ticks(); music_pump(); if (frames == last) { while (GFX_STATUS & BIT(27)) if (GFX_VERTEX_RAM_USAGE) break; dbg[19] = GFX_VERTEX_RAM_USAGE; dbg[20] = GFX_POLYGON_RAM_USAGE; }
         uint32_t h = ticks(); ui_draw(); music_pump(); uint32_t i = ticks();
         while (frames == last) swiWaitForVBlank();                 // the capture needs one full refresh
-        uint32_t f = ticks(); ink_pass(); if (g.place == 3 && pk.ready) { cold_photo(); top_snow(g.t); } else if (hang.on != 2) top_rain(g.o.rain, g.t); if (sn.on) top_scope(); if (!g.live) top_plate(); else if (shut.on && shut.s > 0) shut_draw(); else { const char *say = tip(); if (*say) top_text(10, 178, say, true); night_hud(); fighter_hud(); }
+        uint32_t f = ticks(); ink_pass(); if (g.place == 3 && pk.ready) { cold_photo(); top_snow(g.t, 70); } else if (hang.on != 2) { if (g.snow) top_snow(g.t, 24 + (int)(g.o.rain * 60)); else top_rain(g.o.rain, g.t); } if (sn.on) top_scope(); if (!g.live) top_plate(); else if (shut.on && shut.s > 0) shut_draw(); else { const char *say = tip(); if (*say) top_text(10, 178, say, true); night_hud(); fighter_hud(); }
         music_pump(); uint32_t k = ticks();
         if (!g.place && hang.on != 2) {                             // the city: how far out the buildings are drawn in full follows the work actually done, a little at a time, so nothing comes and goes
             extern int reach, packed_; static int rest; int busy = (int)((i - a) + (k - f)); bool torn = GFX_CONTROL & (BIT(12) | BIT(13)); if (torn) GFX_CONTROL |= BIT(12) | BIT(13);
